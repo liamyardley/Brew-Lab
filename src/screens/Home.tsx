@@ -19,7 +19,12 @@ export const Home = () => {
   const activeBeans = useLiveQuery(async () => (await db.beans.toArray()).filter((b) => b.isActive).sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)), []);
   const lookups = useLookups();
 
-  const settings = <Link to="/settings" className="icon-btn" aria-label="Settings"><Icon name="settings" /></Link>;
+  const settings = (
+    <>
+      <Link to="/insights" className="icon-btn" aria-label="Insights"><Icon name="chart" /></Link>
+      <Link to="/settings" className="icon-btn" aria-label="Settings"><Icon name="settings" /></Link>
+    </>
+  );
   if (!brews || !counts || !activeBeans || !lookups) return <Page title="BrewLab" actions={settings}>{null}</Page>;
 
   const setupDone = counts.beans > 0 && counts.brewers > 0;
@@ -43,9 +48,14 @@ export const Home = () => {
 
       <BackupReminder brews={counts.brews} />
 
-      <Link to="/brew/new" className="btn primary big block hero-btn" style={{ marginTop: 12 }}>
-        <Icon name="plus" /> New brew
-      </Link>
+      <div className="home-actions">
+        <Link to="/brew/new" className="btn primary big hero-btn">
+          <Icon name="plus" /> New brew
+        </Link>
+        <Link to="/out/new" className="btn soft big hero-btn">
+          <Icon name="cafe" /> Tasting out
+        </Link>
+      </div>
 
       {brews.length > 0 && (
         <Section title="Brew again" action={<Link to="/brews" className="small muted">All brews</Link>}>

@@ -6,7 +6,7 @@ import type { Brew, DrinkAssembly, MethodKind, Stage, Tasting } from '../lib/typ
 import { emptyTasting, hasTasting } from '../lib/tasting';
 import { BUILT_IN_PROFILES, METHODS, cloneStages, describeStages, waterSoFar } from '../lib/profiles';
 import { guidesFor, snapGrind } from '../lib/grind';
-import { daysOffRoast, formatRatio, nowIso, relativeDay } from '../lib/util';
+import { daysOffRoast, formatRatio, nowIso, relativeDay, toLocalInput } from '../lib/util';
 import { DurationInput, Field, More, NumberInput, Page, Section, useToast } from '../components/ui';
 import { GrindControl } from '../components/GrindControl';
 import { ProfileGraph } from '../components/ProfileGraph';
@@ -94,12 +94,6 @@ const profileLabel = (name: string | undefined, modified: boolean) => {
   if (!name) return undefined;
   const base = name.endsWith(ADJUSTED) ? name.slice(0, -ADJUSTED.length) : name;
   return modified ? `${base}${ADJUSTED}` : base;
-};
-
-const toLocalInput = (iso: string) => {
-  const d = new Date(iso);
-  const pad = (n: number) => String(n).padStart(2, '0');
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
 };
 
 export const BrewForm = () => {

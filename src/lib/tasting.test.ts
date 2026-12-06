@@ -78,7 +78,7 @@ describe('tasting in the database', () => {
   it('backs up drink recipes and still reads v1 backups', async () => {
     await saveDrinkRecipe({ name: 'Espresso tonic', ingredients: [{ id: 'i', item: 'Tonic', amount: '120 ml' }], favourite: true });
     const doc = JSON.parse(JSON.stringify(await exportAll()));
-    expect(doc.version).toBe(2);
+    expect(doc.version).toBe(3);
     expect(doc.drinks).toHaveLength(1);
 
     const v1 = { format: 'brewlab', version: 1, exportedAt: '', beans: [], brewers: [], grinders: [], profiles: [], brews: [] };

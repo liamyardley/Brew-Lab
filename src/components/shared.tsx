@@ -1,7 +1,8 @@
 import { Link } from 'react-router-dom';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { db } from '../lib/db';
-import type { Bean, Brew, Brewer, Grinder } from '../lib/types';
+import type { Bean, Brew, Brewer, CafeTasting, Grinder } from '../lib/types';
+import { describeCafeBean } from '../lib/cafe';
 import { METHODS, describeStages } from '../lib/profiles';
 import { formatGrind } from '../lib/grind';
 import { daysOffRoast, formatDuration, formatRatio, relativeDay, timeOfDay } from '../lib/util';
@@ -102,3 +103,28 @@ export const BeanCard = ({ bean, to }: { bean: Bean; to: string }) => {
 
 export const StagesSummary = ({ brew }: { brew: Pick<Brew, 'stages'> }) =>
   brew.stages.length ? <span>{describeStages(brew.stages)}</span> : <span className="muted">No profile</span>;
+
+/** A coffee tasted out, as a list row: drink and café, the bean, the rating. */
+export const CafeRow = ({ item, lookups, showDate = true, showCafe = true }: {
+  item: CafeTasting; lookups?: Lookups; showDate?: boolean; showCafe?: boolean;
+}) => {
+  const linked = item.beanId ? lookups?.beans.get(item.beanId) : undefined;
+  const bean = linked ? `${linked.roaster} · ${linked.name}` : describeCafeBean(item.bean);
+  const drink = item.drink ?? METHODS[item.method].label;
+  return (
+    <Link to={`/out/${item.id}`} className="list-item" style={{ alignItems: 'flex-start' }}>
+      <span className="method-icon cafe" style={{ width: 38, height: 38 }}><Icon name="cafe" size={20} /></span>
+      <div className="grow" style={{ minWidth: 0, flex: 1 }}>
+        <div className="strong ellipsis">{drink}{showCafe && <span className="muted" style={{ fontWeight: 500 }}> · {item.cafe}</span>}</div>
+        <div className="small muted ellipsis">{bean || 'Bean not noted'}</div>
+        {item.tasting?.stars !== undefined && (
+          <div className="row" style={{ gap: 8, marginTop: 4 }}><BeansInline value={item.tasting.stars} size={22} /></div>
+        )}
+        {showDate && <div className="tiny muted">{relativeDay(item.tastedAt)} · {timeOfDay(item.tastedAt)}</div>}
+      </div>
+      {hasBalance(item.tasting) && (
+        <span className="row-radar" aria-hidden="true"><Radar values={item.tasting!} mini size={64} /></span>
+      )}
+    </Link>
+  );
+};

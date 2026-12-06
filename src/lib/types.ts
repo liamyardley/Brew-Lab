@@ -23,6 +23,8 @@ export interface Bean {
   productUrl?: string;
   notes?: string;
   isActive: boolean;
+  /** Tried somewhere else (e.g. at a café) and saved to buy later; not on the shelf yet. */
+  wishlist?: boolean;
   createdAt: string;
   updatedAt: string;
 }
@@ -166,6 +168,35 @@ export interface DrinkRecipe {
   ingredients: DrinkIngredient[];
   notes?: string;
   favourite: boolean;
+  createdAt: string;
+  updatedAt: string;
+}
+
+/** The bean as a café describes it. Every field is optional. */
+export interface CafeBean {
+  roaster?: string;
+  name?: string;
+  originCountry?: string;
+  process?: string;
+  roasterNotes?: string[];
+}
+
+/** A coffee tasted while out: no recipe, no stock, just where, what and how it tasted. */
+export interface CafeTasting {
+  id: string;
+  cafe: string;
+  /** Captured with "use my location", for a map link. */
+  place?: { lat: number; lng: number };
+  method: MethodKind;
+  /** "Flat white", "Batch brew"… */
+  drink?: string;
+  bean?: CafeBean;
+  /** Set when the bean was picked from, or saved to, your beans. */
+  beanId?: string;
+  price?: number;
+  tasting?: Tasting;
+  notes?: string;
+  tastedAt: string;
   createdAt: string;
   updatedAt: string;
 }

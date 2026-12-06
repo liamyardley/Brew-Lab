@@ -2,12 +2,12 @@
 // Google Drive backup writes, so bump BACKUP_VERSION on incompatible changes.
 
 import { db } from './db';
-import type { Bean, Brew, Brewer, DrinkRecipe, Grinder, Profile } from './types';
+import type { Bean, Brew, Brewer, CafeTasting, DrinkRecipe, Grinder, Profile } from './types';
 import { nowIso } from './util';
 
 export const BACKUP_FORMAT = 'brewlab';
-/** v2 added drink recipes; v1 files still import (with none). */
-export const BACKUP_VERSION = 2;
+/** v2 added drink recipes, v3 café tastings; older files still import (with none). */
+export const BACKUP_VERSION = 3;
 
 export interface BackupDoc {
   format: typeof BACKUP_FORMAT;
@@ -20,18 +20,20 @@ export interface BackupDoc {
   profiles: Profile[];
   brews: Brew[];
   drinks: DrinkRecipe[];
+  cafeTastings: CafeTasting[];
 }
 
 export const exportAll = async (): Promise<BackupDoc> => {
-  const [beans, brewers, grinders, profiles, brews, drinks] = await Promise.all([
+  const [beans, brewers, grinders, profiles, brews, drinks, cafeTastings] = await Promise.all([
     db.beans.toArray(),
     db.brewers.toArray(),
     db.grinders.toArray(),
     db.profiles.filter((p) => !p.builtIn).toArray(),
     db.brews.toArray(),
     db.drinks.toArray(),
+    db.cafeTastings.toArray(),
   ]);
-  return { format: BACKUP_FORMAT, version: BACKUP_VERSION, exportedAt: nowIso(), beans, brewers, grinders, profiles, brews, drinks };
+  return { format: BACKUP_FORMAT, version: BACKUP_VERSION, exportedAt: nowIso(), beans, brewers, grinders, profiles, brews, drinks, cafeTastings };
 };
 
 export class BackupError extends Error {}
@@ -50,18 +52,20 @@ export const validateBackup = (raw: unknown): BackupDoc => {
     if (!isArr(doc[key])) throw new BackupError(`The backup is missing its ${key} list.`);
   }
   if (doc.drinks !== undefined && !isArr(doc.drinks)) throw new BackupError('The backup has a broken drinks list.');
-  return { ...(doc as BackupDoc), drinks: doc.drinks ?? [] };
+  if (doc.cafeTastings !== undefined && !isArr(doc.cafeTastings)) throw new BackupError('The backup has a broken café tastings list.');
+  return { ...(doc as BackupDoc), drinks: doc.drinks ?? [], cafeTastings: doc.cafeTastings ?? [] };
 };
 
-export interface ImportSummary { beans: number; brewers: number; grinders: number; profiles: number; brews: number; drinks: number }
+export interface ImportSummary { beans: number; brewers: number; grinders: number; profiles: number; brews: number; drinks: number; cafeTastings: number }
 
 /** Replace everything on this device with the backup's contents. */
 export const importAll = async (raw: unknown): Promise<ImportSummary> => {
   const doc = validateBackup(raw);
-  await db.transaction('rw', [db.beans, db.brewers, db.grinders, db.profiles, db.brews, db.drinks], async () => {
-    await Promise.all([db.beans.clear(), db.brewers.clear(), db.grinders.clear(), db.brews.clear(), db.drinks.clear()]);
+  await db.transaction('rw', [db.beans, db.brewers, db.grinders, db.profiles, db.brews, db.drinks, db.cafeTastings], async () => {
+    await Promise.all([db.beans.clear(), db.brewers.clear(), db.grinders.clear(), db.brews.clear(), db.drinks.clear(), db.cafeTastings.clear()]);
     await db.profiles.filter((p) => !p.builtIn).delete();
     await db.drinks.bulkPut(doc.drinks);
+    await db.cafeTastings.bulkPut(doc.cafeTastings);
     await db.beans.bulkPut(doc.beans);
     await db.brewers.bulkPut(doc.brewers);
     await db.grinders.bulkPut(doc.grinders);
@@ -75,12 +79,13 @@ export const importAll = async (raw: unknown): Promise<ImportSummary> => {
     profiles: doc.profiles.length,
     brews: doc.brews.length,
     drinks: doc.drinks.length,
+    cafeTastings: doc.cafeTastings.length,
   };
 };
 
 export const wipeAll = async () => {
-  await db.transaction('rw', [db.beans, db.brewers, db.grinders, db.profiles, db.brews, db.drinks], async () => {
-    await Promise.all([db.beans.clear(), db.brewers.clear(), db.grinders.clear(), db.brews.clear(), db.drinks.clear()]);
+  await db.transaction('rw', [db.beans, db.brewers, db.grinders, db.profiles, db.brews, db.drinks, db.cafeTastings], async () => {
+    await Promise.all([db.beans.clear(), db.brewers.clear(), db.grinders.clear(), db.brews.clear(), db.drinks.clear(), db.cafeTastings.clear()]);
     await db.profiles.filter((p) => !p.builtIn).delete();
   });
 };

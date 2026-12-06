@@ -66,11 +66,12 @@ export const deleteFromDrive = () => withToken(deleteDriveBackup);
  */
 export const useAutoBackup = () => {
   const fingerprint = useLiveQuery(async () => {
-    const latest = async (t: typeof db.brews | typeof db.beans) => (await t.toArray()).reduce((m, x) => (x.updatedAt > m ? x.updatedAt : m), '');
-    const [brews, beans, brewers, grinders, profiles, drinks] = await Promise.all([
-      db.brews.count(), db.beans.count(), db.brewers.count(), db.grinders.count(), db.profiles.count(), db.drinks.count(),
+    const latest = async (t: typeof db.brews | typeof db.beans | typeof db.cafeTastings) =>
+      (await t.toArray()).reduce((m, x) => (x.updatedAt > m ? x.updatedAt : m), '');
+    const [brews, beans, brewers, grinders, profiles, drinks, cafe] = await Promise.all([
+      db.brews.count(), db.beans.count(), db.brewers.count(), db.grinders.count(), db.profiles.count(), db.drinks.count(), db.cafeTastings.count(),
     ]);
-    return [brews, beans, brewers, grinders, profiles, drinks, await latest(db.brews), await latest(db.beans)].join('|');
+    return [brews, beans, brewers, grinders, profiles, drinks, cafe, await latest(db.brews), await latest(db.beans), await latest(db.cafeTastings)].join('|');
   }, []);
   const first = useRef<string | undefined>(undefined);
   const timer = useRef<number | undefined>(undefined);

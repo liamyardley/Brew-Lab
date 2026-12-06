@@ -109,7 +109,7 @@ export type BackupResult =
 export const backupToDrive = async (token: string, opts: { force?: boolean } = {}): Promise<BackupResult> => {
   const doc = await exportAll();
   const local = { brews: doc.brews.length, beans: doc.beans.length };
-  if (!opts.force && local.brews === 0 && local.beans === 0) return { status: 'empty' };
+  if (!opts.force && local.brews === 0 && local.beans === 0 && doc.cafeTastings.length === 0) return { status: 'empty' };
   const remote = await remoteInfo(token);
   if (!opts.force && remote && (remote.brews > local.brews || remote.beans > local.beans)) {
     return { status: 'blocked', remote, local };

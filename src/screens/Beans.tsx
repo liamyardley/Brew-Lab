@@ -1,14 +1,14 @@
 import { Fragment, useEffect, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { useLiveQuery } from 'dexie-react-hooks';
-import { db, deleteBean, saveBean, setBeanActive } from '../lib/db';
+import { db, deleteBean, saveBean, setBeanActive, shelveWishlistBean } from '../lib/db';
 import type { Bean, Brew } from '../lib/types';
 import { averageBalance } from '../lib/tasting';
 import { Radar } from '../components/Radar';
 import { BeansInline } from '../components/Tasting';
 import { daysOffRoast, parseTags, todayLocal } from '../lib/util';
 import { Empty, Field, More, NumberInput, Page, Section, Segmented, TextInput, useToast } from '../components/ui';
-import { BeanCard, BrewRow, useLookups } from '../components/shared';
+import { BeanCard, BrewRow, CafeRow, useLookups } from '../components/shared';
 import { Icon } from '../components/Icon';
 
 export const PROCESSES = ['Washed', 'Natural', 'Honey', 'Anaerobic', 'Thermal shock', 'Carbonic maceration', 'Wet-hulled', 'Decaf'];
@@ -18,7 +18,8 @@ export const Beans = () => {
   const beans = useLiveQuery(() => db.beans.orderBy('createdAt').reverse().toArray(), []);
   if (!beans) return <Page title="Beans">{null}</Page>;
   const active = beans.filter((b) => b.isActive);
-  const finished = beans.filter((b) => !b.isActive);
+  const toBuy = beans.filter((b) => !b.isActive && b.wishlist);
+  const finished = beans.filter((b) => !b.isActive && !b.wishlist);
   return (
     <Page title="Beans" actions={<Link to="/beans/new" className="icon-btn" aria-label="Add bean"><Icon name="plus" /></Link>}>
       <Section title="On the shelf">
@@ -31,6 +32,22 @@ export const Beans = () => {
           </Empty>
         )}
       </Section>
+      {toBuy.length > 0 && (
+        <Section title="To buy">
+          <div className="list">
+            {toBuy.map((b) => (
+              <Link key={b.id} to={`/beans/${b.id}`} className="list-item">
+                <span className="method-icon cafe" style={{ width: 34, height: 34 }}><Icon name="cafe" size={18} /></span>
+                <div className="grow" style={{ flex: 1, minWidth: 0 }}>
+                  <div className="ellipsis">{b.name}</div>
+                  <div className="small muted ellipsis">{[b.roaster, b.originCountry, b.process].filter(Boolean).join(' · ')}</div>
+                </div>
+                <span className="chev"><Icon name="chev" size={18} /></span>
+              </Link>
+            ))}
+          </div>
+        </Section>
+      )}
       {finished.length > 0 && (
         <Section title="Finished">
           <div className="list">
@@ -93,13 +110,14 @@ export const BeanForm = () => {
 
   const save = async () => {
     if (!draft.name.trim() || !draft.roaster.trim()) return setError('Add a roaster and a name.');
-    if (!draft.initialWeightG || draft.initialWeightG <= 0) return setError('Add the bag weight.');
+    const toBuy = !!existing?.wishlist;
+    if (!toBuy && (!draft.initialWeightG || draft.initialWeightG <= 0)) return setError('Add the bag weight.');
     const newId = await saveBean({
       id,
       name: draft.name.trim(),
       roaster: draft.roaster.trim(),
       roastDate: opt(draft.roastDate),
-      initialWeightG: draft.initialWeightG,
+      initialWeightG: toBuy ? draft.initialWeightG ?? 0 : draft.initialWeightG!,
       remainingWeightG: existing ? draft.remainingWeightG ?? existing.remainingWeightG : undefined,
       originCountry: opt(draft.originCountry),
       region: opt(draft.region),
@@ -126,9 +144,9 @@ export const BeanForm = () => {
         <Field label="Coffee name"><TextInput value={draft.name} onChange={(v) => set('name', v)} placeholder="e.g. Kochere, Ethiopia" /></Field>
         <div className="grid-2">
           <Field label="Roast date"><input className="input" type="date" value={draft.roastDate} max={todayLocal()} onChange={(e) => set('roastDate', e.target.value)} /></Field>
-          <Field label="Bag weight"><NumberInput value={draft.initialWeightG} onChange={(v) => set('initialWeightG', v)} suffix="g" /></Field>
+          {!existing?.wishlist && <Field label="Bag weight"><NumberInput value={draft.initialWeightG} onChange={(v) => set('initialWeightG', v)} suffix="g" /></Field>}
         </div>
-        {existing && (
+        {existing && !existing.wishlist && (
           <Field label="Left in the bag" hint="Brews take their dose off automatically. Correct it here if it drifts.">
             <NumberInput value={draft.remainingWeightG} onChange={(v) => set('remainingWeightG', v)} suffix="g" />
           </Field>
@@ -179,6 +197,7 @@ export const BeanDetail = () => {
   const toast = useToast();
   const bean = useLiveQuery(() => db.beans.get(id), [id]);
   const brews = useLiveQuery(() => db.brews.where('beanId').equals(id).reverse().sortBy('brewedAt'), [id]);
+  const outings = useLiveQuery(() => db.cafeTastings.where('beanId').equals(id).reverse().sortBy('tastedAt'), [id]);
   const lookups = useLookups();
   if (bean === undefined || !lookups) return <Page title="Bean" back="/beans">{null}</Page>;
   if (!bean) return <Page title="Bean" back="/beans"><Empty title="Bean not found" /></Page>;
@@ -188,6 +207,16 @@ export const BeanDetail = () => {
     ['Country', bean.originCountry], ['Region', bean.region], ['Altitude', bean.altitudeMasl ? `${bean.altitudeMasl} masl` : undefined],
     ['Process', bean.process], ['Varietal', bean.varietal], ['Roast', bean.roastLevel], ['Roasted', bean.roastDate],
   ];
+
+  const bought = async () => {
+    const text = prompt('Bag weight in grams?', '250');
+    if (text === null) return;
+    const g = Number(text.replace(',', '.'));
+    if (!Number.isFinite(g) || g <= 0) return toast('Enter the bag weight in grams');
+    await shelveWishlistBean(bean.id, g);
+    toast('On the shelf — add the roast date when you can');
+    navigate(`/beans/${bean.id}/edit`);
+  };
 
   const remove = async () => {
     if (!confirm(`Delete ${bean.name}? This cannot be undone.`)) return;
@@ -204,12 +233,20 @@ export const BeanDetail = () => {
       actions={<Link to={`/beans/${bean.id}/edit`} className="icon-btn" aria-label="Edit bean"><Icon name="edit" /></Link>}
     >
       <div className="muted" style={{ marginTop: -4 }}>{bean.roaster}</div>
+      {bean.wishlist ? (
+        <div className="banner small" style={{ marginTop: 14 }}>
+          <Icon name="cafe" size={18} />
+          <span style={{ flex: 1 }}>On your to-buy list, from a café tasting.</span>
+          <button className="btn primary sm" onClick={bought}>Bought a bag</button>
+        </div>
+      ) : (
       <div className="card stat-grid" style={{ marginTop: 14 }}>
         <div className="stat"><span className="v">{Math.max(0, Math.round(bean.remainingWeightG))}g</span><span className="k">Left</span></div>
         <div className="stat"><span className="v">{days ?? '—'}</span><span className="k">Days off roast</span></div>
         <div className="stat"><span className="v">{brews?.length ?? 0}</span><span className="k">Brews</span></div>
         <div className="stat"><span className="v">{avgRating(brews)?.toFixed(1) ?? '—'}</span><span className="k">Avg rating</span></div>
       </div>
+      )}
 
       {bean.isActive && (
         <Link to={`/brew/new?bean=${bean.id}`} className="btn primary big block" style={{ marginTop: 14 }}>
@@ -253,6 +290,13 @@ export const BeanDetail = () => {
         </Section>
       )}
 
+      {outings && outings.length > 0 && (
+        <Section title="Tasted out">
+          <div className="list">{outings.map((t) => <CafeRow key={t.id} item={t} lookups={lookups} />)}</div>
+        </Section>
+      )}
+
+      {!bean.wishlist && (
       <Section title="Brews">
         {brews && brews.length ? (
           <div className="list">{brews.map((b) => <BrewRow key={b.id} brew={b} lookups={lookups} />)}</div>
@@ -260,12 +304,15 @@ export const BeanDetail = () => {
           <div className="muted small">No brews with this bean yet.</div>
         )}
       </Section>
+      )}
 
       <Section>
         <div className="row" style={{ flexWrap: 'wrap' }}>
-          <button className="btn" onClick={() => setBeanActive(bean.id, !bean.isActive).then(() => toast(bean.isActive ? 'Marked finished' : 'Back on the shelf'))}>
-            {bean.isActive ? 'Mark finished' : 'Put back on the shelf'}
-          </button>
+          {!bean.wishlist && (
+            <button className="btn" onClick={() => setBeanActive(bean.id, !bean.isActive).then(() => toast(bean.isActive ? 'Marked finished' : 'Back on the shelf'))}>
+              {bean.isActive ? 'Mark finished' : 'Put back on the shelf'}
+            </button>
+          )}
           {(brews?.length ?? 0) === 0 && <button className="btn danger" onClick={remove}><Icon name="trash" size={18} /> Delete</button>}
         </div>
       </Section>

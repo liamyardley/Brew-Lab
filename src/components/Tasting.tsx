@@ -1,8 +1,8 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { FlavourWheel } from './FlavourWheel';
 import type { Bean, Tasting } from '../lib/types';
-import { BALANCE, BOTTLENECKS, anchorFor, hasTasting, mergeNotes, type BalanceDef, type BalanceKey } from '../lib/tasting';
+import { BALANCE, BOTTLENECKS, anchorFor, emptyTasting, hasTasting, mergeNotes, type BalanceDef, type BalanceKey } from '../lib/tasting';
 import { Radar } from './Radar';
 import { FLAVOUR_WHEEL, flavourColour, searchFlavours } from '../lib/flavours';
 import { roundToStep } from '../lib/util';
@@ -123,7 +123,10 @@ const Dot = ({ note }: { note: string }) => {
  * picked today. "+ Other flavours" opens the full flavour wheel as its own
  * page (?flavours=1), so the phone's back button closes it.
  */
-export const NoteChips = ({ bean, notes, onChange }: { bean?: Bean; notes: string[]; onChange: (n: string[]) => void }) => {
+/** Where "did you taste" suggestions come from: a bean on the shelf, or one described at a café. */
+export type NoteSource = Pick<Bean, 'name' | 'roasterNotes' | 'discoveredNotes'>;
+
+export const NoteChips = ({ bean, notes, onChange }: { bean?: NoteSource; notes: string[]; onChange: (n: string[]) => void }) => {
   const [params, setParams] = useSearchParams();
   const navigate = useNavigate();
   const location = useLocation();
@@ -276,8 +279,10 @@ const FlavourPage = ({ selected, onChange, onClose, beanName }: {
 
 // ---- All three tiers together ---------------------------------------------
 
-export const TastingEditor = ({ tasting, onChange, bean, openDetail, compare }: {
-  tasting: Tasting; onChange: (t: Tasting) => void; bean?: Bean; openDetail?: boolean;
+export const TastingEditor = ({ tasting, onChange, bean, openDetail, compare, hideBottleneck }: {
+  tasting: Tasting; onChange: (t: Tasting) => void; bean?: NoteSource; openDetail?: boolean;
+  /** For coffees made by someone else, where "what went wrong" has no recipe to fix. */
+  hideBottleneck?: boolean;
   /** Faint second shape on the radar, e.g. this bean's average. */
   compare?: Partial<Record<BalanceKey, number>>;
 }) => {
@@ -289,7 +294,7 @@ export const TastingEditor = ({ tasting, onChange, bean, openDetail, compare }: 
   return (
     <div className="stack" style={{ gap: 14 }}>
       <BeanRating value={tasting.stars} onChange={(stars) => set({ stars })} />
-      <BottleneckPills value={tasting.bottleneck} onChange={(bottleneck) => set({ bottleneck })} />
+      {!hideBottleneck && <BottleneckPills value={tasting.bottleneck} onChange={(bottleneck) => set({ bottleneck })} />}
       <More
         title="Taste profile"
         open={openDetail && balanceSet > 0}
@@ -322,4 +327,37 @@ export const TastingEditor = ({ tasting, onChange, bean, openDetail, compare }: 
       )}
     </div>
   );
+};
+
+/**
+ * The tasting editor saving itself as you go (debounced, and flushed if the
+ * page is left mid-wait). Used on the brew and café tasting pages.
+ */
+export const AutoSaveTasting = ({ initial, save, bean, compare, hideBottleneck }: {
+  initial?: Tasting; save: (t: Tasting) => unknown; bean?: NoteSource;
+  compare?: Partial<Record<BalanceKey, number>>; hideBottleneck?: boolean;
+}) => {
+  const [tasting, setTasting] = useState<Tasting>(initial ?? emptyTasting());
+  const pending = useRef<Tasting | null>(null);
+  const timer = useRef<number | undefined>(undefined);
+  const saveRef = useRef(save);
+  saveRef.current = save;
+
+  const flush = () => {
+    window.clearTimeout(timer.current);
+    if (pending.current) {
+      saveRef.current(pending.current);
+      pending.current = null;
+    }
+  };
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  useEffect(() => flush, []);
+
+  const change = (t: Tasting) => {
+    setTasting(t);
+    pending.current = t;
+    window.clearTimeout(timer.current);
+    timer.current = window.setTimeout(flush, 250);
+  };
+  return <TastingEditor tasting={tasting} onChange={change} bean={bean} openDetail compare={compare} hideBottleneck={hideBottleneck} />;
 };

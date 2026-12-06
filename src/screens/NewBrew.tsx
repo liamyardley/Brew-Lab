@@ -32,6 +32,14 @@ export const NewBrew = () => {
             </Link>
           );
         })}
+        <Link to="/out/new" className="card card-link method-tile">
+          <span className="method-icon cafe"><Icon name="cafe" /></span>
+          <div style={{ flex: 1, minWidth: 0 }}>
+            <div className="strong">Tasting out</div>
+            <div className="small muted ellipsis">A coffee at a café: where, what and how it tasted</div>
+          </div>
+          <span className="muted"><Icon name="chev" size={18} /></span>
+        </Link>
       </div>
     </Page>
   );

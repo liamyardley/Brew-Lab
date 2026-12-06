@@ -1,61 +1,88 @@
-import { Fragment, useEffect, useRef, useState } from 'react';
+import { Fragment, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { db, deleteBrew, saveTasting } from '../lib/db';
-import type { Bean, MethodKind, Tasting } from '../lib/types';
-import type { BalanceKey } from '../lib/tasting';
-import { averageBalance, describeIngredients, emptyTasting, hasTasting } from '../lib/tasting';
-import { TastingEditor } from '../components/Tasting';
+import type { Brew, CafeTasting, MethodKind } from '../lib/types';
+import { averageBalance, describeIngredients, hasTasting } from '../lib/tasting';
+import { AutoSaveTasting } from '../components/Tasting';
 import { METHODS, METHOD_ORDER } from '../lib/profiles';
 import { formatGrind } from '../lib/grind';
 import { daysOffRoast, formatDuration, formatRatio, relativeDay, timeOfDay } from '../lib/util';
 import { Empty, Page, Section, Segmented, useToast } from '../components/ui';
-import { BrewRow, StagesSummary, useLookups } from '../components/shared';
+import { BrewRow, CafeRow, StagesSummary, useLookups } from '../components/shared';
 import { ProfileGraph } from '../components/ProfileGraph';
 import { Icon } from '../components/Icon';
 
 const PAGE = 40;
 
-export const History = () => {
-  const [method, setMethod] = useState<MethodKind | undefined>();
-  const [limit, setLimit] = useState(PAGE);
-  const brews = useLiveQuery(async () => {
-    const all = db.brews.orderBy('brewedAt').reverse();
-    return (method ? all.filter((b) => b.method === method) : all).limit(limit + 1).toArray();
-  }, [method, limit]);
-  const lookups = useLookups();
-  if (!brews || !lookups) return <Page title="History">{null}</Page>;
+type Filter = MethodKind | 'out';
+type Entry = { kind: 'brew'; at: string; brew: Brew } | { kind: 'out'; at: string; item: CafeTasting };
 
-  const shown = brews.slice(0, limit);
-  const groups: { day: string; items: typeof shown }[] = [];
-  for (const b of shown) {
-    const day = relativeDay(b.brewedAt);
+export const History = () => {
+  const [filter, setFilter] = useState<Filter | undefined>();
+  const [limit, setLimit] = useState(PAGE);
+  const entries = useLiveQuery(async (): Promise<Entry[]> => {
+    const method = filter && filter !== 'out' ? filter : undefined;
+    const brews = filter === 'out' ? [] : await (method
+      ? db.brews.orderBy('brewedAt').reverse().filter((b) => b.method === method)
+      : db.brews.orderBy('brewedAt').reverse()).limit(limit + 1).toArray();
+    const out = await (method
+      ? db.cafeTastings.orderBy('tastedAt').reverse().filter((c) => c.method === method)
+      : db.cafeTastings.orderBy('tastedAt').reverse()).limit(limit + 1).toArray();
+    return [
+      ...brews.map((brew): Entry => ({ kind: 'brew', at: brew.brewedAt, brew })),
+      ...out.map((item): Entry => ({ kind: 'out', at: item.tastedAt, item })),
+    ].sort((a, b) => b.at.localeCompare(a.at));
+  }, [filter, limit]);
+  const lookups = useLookups();
+  if (!entries || !lookups) return <Page title="History">{null}</Page>;
+
+  const shown = entries.slice(0, limit);
+  const groups: { day: string; items: Entry[] }[] = [];
+  for (const e of shown) {
+    const day = relativeDay(e.at);
     const g = groups[groups.length - 1];
-    if (g && g.day === day) g.items.push(b);
-    else groups.push({ day, items: [b] });
+    if (g && g.day === day) g.items.push(e);
+    else groups.push({ day, items: [e] });
   }
+  const options: { value: Filter; label: string }[] = [
+    ...METHOD_ORDER.map((m) => ({ value: m as Filter, label: METHODS[m].label })),
+    { value: 'out', label: 'Out' },
+  ];
 
   return (
-    <Page title="History">
+    <Page
+      title="History"
+      actions={<>
+        <Link to="/cafes" className="icon-btn" aria-label="Cafés"><Icon name="cafe" /></Link>
+        <Link to="/insights" className="icon-btn" aria-label="Insights"><Icon name="chart" /></Link>
+      </>}
+    >
       <div style={{ marginTop: 6 }}>
-        <Segmented options={METHOD_ORDER.map((m) => ({ value: m, label: METHODS[m].label }))} value={method} onChange={setMethod} allowNone />
+        <Segmented options={options} value={filter} onChange={setFilter} allowNone />
       </div>
       {shown.length === 0 ? (
         <div style={{ marginTop: 16 }}>
-          <Empty title={method ? `No ${METHODS[method].label.toLowerCase()} brews yet` : 'No brews yet'}>
-            <Link to="/brew/new" className="btn primary">Log a brew</Link>
-          </Empty>
+          {filter === 'out' ? (
+            <Empty title="No café tastings yet"><Link to="/out/new" className="btn primary">Tasting out</Link></Empty>
+          ) : (
+            <Empty title={filter ? `No ${METHODS[filter].label.toLowerCase()} brews yet` : 'No brews yet'}>
+              <Link to="/brew/new" className="btn primary">Log a brew</Link>
+            </Empty>
+          )}
         </div>
       ) : (
         groups.map((g) => (
           <Section key={g.day} title={g.day}>
             <div className="list">
-              {g.items.map((b) => <BrewRow key={b.id} brew={b} lookups={lookups} showDate={false} />)}
+              {g.items.map((e) => e.kind === 'brew'
+                ? <BrewRow key={e.brew.id} brew={e.brew} lookups={lookups} showDate={false} />
+                : <CafeRow key={e.item.id} item={e.item} lookups={lookups} showDate={false} />)}
             </div>
           </Section>
         ))
       )}
-      {brews.length > limit && (
+      {entries.length > limit && (
         <button className="btn block" style={{ marginTop: 16 }} onClick={() => setLimit(limit + PAGE)}>Show more</button>
       )}
     </Page>
@@ -119,7 +146,7 @@ export const BrewDetail = () => {
 
       <Section title={hasTasting(brew.tasting) ? 'Taste' : 'How was it?'}>
         <div className="card">
-          <QuickTasting key={brew.id} brewId={brew.id} initial={brew.tasting} bean={bean} compare={beanAverage} />
+          <AutoSaveTasting key={brew.id} initial={brew.tasting} save={(t) => saveTasting(brew.id, t)} bean={bean} compare={beanAverage} />
         </div>
       </Section>
 
@@ -162,32 +189,4 @@ export const BrewDetail = () => {
       </Section>
     </Page>
   );
-};
-
-/** Rate straight from the brew page; every change is saved as you go. */
-const QuickTasting = ({ brewId, initial, bean, compare }: {
-  brewId: string; initial?: Tasting; bean?: Bean; compare?: Partial<Record<BalanceKey, number>>;
-}) => {
-  const [tasting, setTasting] = useState<Tasting>(initial ?? emptyTasting());
-  const pending = useRef<Tasting | null>(null);
-  const timer = useRef<number | undefined>(undefined);
-
-  const flush = () => {
-    window.clearTimeout(timer.current);
-    if (pending.current) {
-      saveTasting(brewId, pending.current);
-      pending.current = null;
-    }
-  };
-  // Save whatever is still waiting if the page is left mid-debounce.
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  useEffect(() => flush, []);
-
-  const change = (t: Tasting) => {
-    setTasting(t);
-    pending.current = t;
-    window.clearTimeout(timer.current);
-    timer.current = window.setTimeout(flush, 250);
-  };
-  return <TastingEditor tasting={tasting} onChange={change} bean={bean} openDetail compare={compare} />;
 };

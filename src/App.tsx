@@ -9,6 +9,8 @@ import { BeanDetail, BeanForm, Beans } from './screens/Beans';
 import { BrewerForm, DrinkRecipeForm, GrinderForm, Kit } from './screens/Kit';
 import { ProfileEditor } from './screens/ProfileEditor';
 import { Settings } from './screens/Settings';
+import { CafeDetail, CafeForm, Cafes } from './screens/Cafe';
+import { Insights } from './screens/Insights';
 import { useAutoBackup } from './lib/driveActions';
 
 export const App = () => {
@@ -28,6 +30,11 @@ export const App = () => {
         <Route path="/brews" element={<History />} />
         <Route path="/brews/:id" element={<BrewDetail />} />
         <Route path="/brews/:id/edit" element={<BrewForm />} />
+        <Route path="/out/new" element={<CafeForm />} />
+        <Route path="/out/:id" element={<CafeDetail />} />
+        <Route path="/out/:id/edit" element={<CafeForm />} />
+        <Route path="/cafes" element={<Cafes />} />
+        <Route path="/insights" element={<Insights />} />
         <Route path="/beans" element={<Beans />} />
         <Route path="/beans/new" element={<BeanForm />} />
         <Route path="/beans/:id" element={<BeanDetail />} />

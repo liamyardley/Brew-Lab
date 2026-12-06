@@ -2,7 +2,7 @@
 // the functions here so bean weights stay consistent with the brew log.
 
 import Dexie, { type EntityTable } from 'dexie';
-import type { Bean, Brew, Brewer, DrinkRecipe, Grinder, MethodKind, Profile, Tasting } from './types';
+import type { Bean, Brew, Brewer, CafeTasting, DrinkRecipe, Grinder, MethodKind, Profile, Tasting } from './types';
 import { mergeNotes, normaliseDrink, normaliseTasting } from './tasting';
 import { BUILT_IN_PROFILES } from './profiles';
 import { nowIso, uid } from './util';
@@ -14,6 +14,7 @@ export class BrewDB extends Dexie {
   profiles!: EntityTable<Profile, 'id'>;
   brews!: EntityTable<Brew, 'id'>;
   drinks!: EntityTable<DrinkRecipe, 'id'>;
+  cafeTastings!: EntityTable<CafeTasting, 'id'>;
 
   constructor(name = 'brewlab') {
     super(name);
@@ -26,6 +27,8 @@ export class BrewDB extends Dexie {
     });
     // v2: saved drink recipes (tasting and drink layers live on the brew itself).
     this.version(2).stores({ drinks: 'id, name' });
+    // v3: coffees tasted while out.
+    this.version(3).stores({ cafeTastings: 'id, tastedAt, cafe, beanId' });
     // Keep built-in profiles current on every open; user profiles are untouched.
     this.on('ready', async () => {
       await this.profiles.bulkPut(BUILT_IN_PROFILES);
@@ -80,7 +83,11 @@ export const setBeanActive = (id: string, isActive: boolean) =>
 export const deleteBean = async (id: string): Promise<boolean> => {
   const used = await db.brews.where('beanId').equals(id).count();
   if (used > 0) return false;
-  await db.beans.delete(id);
+  await db.transaction('rw', db.beans, db.cafeTastings, async () => {
+    // Café tastings keep their own copy of the bean details; just unlink them.
+    await db.cafeTastings.where('beanId').equals(id).modify((c) => { delete c.beanId; });
+    await db.beans.delete(id);
+  });
   return true;
 };
 
@@ -238,3 +245,88 @@ export const saveDrinkRecipe = async (input: Omit<DrinkRecipe, 'id' | 'createdAt
 };
 
 export const deleteDrinkRecipe = (id: string) => db.drinks.delete(id);
+
+// --- Café tastings ----------------------------------------------------------
+
+export type CafeTastingInput = Omit<CafeTasting, 'id' | 'createdAt' | 'updatedAt'> & { id?: string };
+
+const tidyBean = (b?: CafeTasting['bean']): CafeTasting['bean'] => {
+  if (!b) return undefined;
+  const out = {
+    roaster: b.roaster?.trim() || undefined,
+    name: b.name?.trim() || undefined,
+    originCountry: b.originCountry?.trim() || undefined,
+    process: b.process?.trim() || undefined,
+    roasterNotes: b.roasterNotes?.length ? b.roasterNotes : undefined,
+  };
+  return Object.values(out).some((v) => v !== undefined) ? out : undefined;
+};
+
+/** Save a coffee tasted out. Never touches bean stock. */
+export const saveCafeTasting = async (input: CafeTastingInput): Promise<string> =>
+  db.transaction('rw', db.cafeTastings, db.beans, async () => {
+    const now = nowIso();
+    const existing = input.id ? await db.cafeTastings.get(input.id) : undefined;
+    const id = existing?.id ?? input.id ?? uid();
+    const tasting = normaliseTasting(input.tasting);
+    await db.cafeTastings.put({
+      ...input,
+      cafe: input.cafe.trim(),
+      drink: input.drink?.trim() || undefined,
+      notes: input.notes?.trim() || undefined,
+      bean: tidyBean(input.bean),
+      tasting,
+      id,
+      createdAt: existing?.createdAt ?? now,
+      updatedAt: now,
+    });
+    if (input.beanId) await discoverNotes(input.beanId, tasting?.notes ?? []);
+    return id;
+  });
+
+export const deleteCafeTasting = (id: string) => db.cafeTastings.delete(id);
+
+/** Update only the tasting (the quick rating on the café tasting page). */
+export const saveCafeTaste = async (id: string, tasting: Tasting) =>
+  db.transaction('rw', db.cafeTastings, db.beans, async () => {
+    const t = normaliseTasting(tasting);
+    await db.cafeTastings.update(id, { tasting: t, updatedAt: nowIso() });
+    const row = await db.cafeTastings.get(id);
+    if (row?.beanId) await discoverNotes(row.beanId, t?.notes ?? []);
+  });
+
+/**
+ * Keep a bean you liked while out: it goes on a "to buy" list (not the shelf,
+ * and with no stock) and the tasting is linked to it.
+ */
+export const saveCafeBeanToWishlist = async (tastingId: string): Promise<string | undefined> =>
+  db.transaction('rw', db.cafeTastings, db.beans, async () => {
+    const t = await db.cafeTastings.get(tastingId);
+    if (!t?.bean || t.beanId) return t?.beanId;
+    const now = nowIso();
+    const id = uid();
+    const b = t.bean;
+    await db.beans.add({
+      id,
+      name: b.name || [b.originCountry, b.process].filter(Boolean).join(' ') || `From ${t.cafe}`,
+      roaster: b.roaster || t.cafe,
+      originCountry: b.originCountry,
+      process: b.process,
+      initialWeightG: 0,
+      remainingWeightG: 0,
+      roasterNotes: b.roasterNotes ?? [],
+      discoveredNotes: [],
+      notes: `Tasted at ${t.cafe}.`,
+      isActive: false,
+      wishlist: true,
+      createdAt: now,
+      updatedAt: now,
+    });
+    await db.cafeTastings.update(tastingId, { beanId: id, updatedAt: now });
+    await discoverNotes(id, t.tasting?.notes ?? []);
+    return id;
+  });
+
+/** A to-buy bean you have now bought: on the shelf with a full bag. */
+export const shelveWishlistBean = (id: string, bagG: number) =>
+  db.beans.update(id, { wishlist: false, isActive: true, initialWeightG: bagG, remainingWeightG: bagG, updatedAt: nowIso() });
