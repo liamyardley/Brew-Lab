@@ -8,7 +8,7 @@ import { clamp, parseNum, roundToStep } from '../lib/util';
 export const Page = ({ title, back, actions, children }: { title: string; back?: string | true; actions?: ReactNode; children: ReactNode }) => {
   const navigate = useNavigate();
   useEffect(() => {
-    document.title = title === 'Brew Log' ? 'Brew Log' : `${title} · Brew Log`;
+    document.title = title === 'BrewLab' ? 'BrewLab' : `${title} · BrewLab`;
   }, [title]);
   return (
     <>

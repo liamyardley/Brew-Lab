@@ -93,7 +93,7 @@ export const Settings = () => {
         <button className="btn danger" onClick={doWipe}><Icon name="trash" size={18} /> Delete everything</button>
       </Section>
 
-      <p className="tiny muted" style={{ marginTop: 28, textAlign: 'center' }}>Brew Log · v{__APP_VERSION__}</p>
+      <p className="tiny muted" style={{ marginTop: 28, textAlign: 'center' }}>BrewLab · v{__APP_VERSION__}</p>
     </Page>
   );
 };

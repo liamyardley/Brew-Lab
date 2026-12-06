@@ -14,8 +14,8 @@ export default defineConfig({
       registerType: 'autoUpdate',
       includeAssets: ['icon.svg', 'apple-touch-icon.png'],
       manifest: {
-        name: 'Brew Log',
-        short_name: 'Brew Log',
+        name: 'BrewLab',
+        short_name: 'BrewLab',
         description: 'Log coffee brews, beans and kit — simple on top, detailed when you want it.',
         start_url: '.',
         scope: '.',

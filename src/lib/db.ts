@@ -13,7 +13,7 @@ export class BrewDB extends Dexie {
   profiles!: EntityTable<Profile, 'id'>;
   brews!: EntityTable<Brew, 'id'>;
 
-  constructor(name = 'brew-log') {
+  constructor(name = 'brewlab') {
     super(name);
     this.version(1).stores({
       beans: 'id, name, roaster, createdAt',

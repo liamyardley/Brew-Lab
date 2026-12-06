@@ -1,4 +1,4 @@
-# Brew Log
+# BrewLab
 
 A personal coffee brew logger built as an installable PWA (Android Chrome first). It's simple on the surface, with more detail when you want it.
 

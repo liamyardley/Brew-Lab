@@ -5,7 +5,7 @@ import { db } from './db';
 import type { Bean, Brew, Brewer, Grinder, Profile } from './types';
 import { nowIso } from './util';
 
-export const BACKUP_FORMAT = 'brew-log';
+export const BACKUP_FORMAT = 'brewlab';
 export const BACKUP_VERSION = 1;
 
 export interface BackupDoc {
@@ -37,9 +37,9 @@ const isArr = (v: unknown): v is unknown[] => Array.isArray(v);
 
 /** Check a parsed document is one of ours before anything is overwritten. */
 export const validateBackup = (raw: unknown): BackupDoc => {
-  if (!raw || typeof raw !== 'object') throw new BackupError('That file is not a Brew Log backup.');
+  if (!raw || typeof raw !== 'object') throw new BackupError('That file is not a BrewLab backup.');
   const doc = raw as Partial<BackupDoc>;
-  if (doc.format !== BACKUP_FORMAT) throw new BackupError('That file is not a Brew Log backup.');
+  if (doc.format !== BACKUP_FORMAT) throw new BackupError('That file is not a BrewLab backup.');
   if (typeof doc.version !== 'number' || doc.version > BACKUP_VERSION) {
     throw new BackupError('This backup was made by a newer version of the app. Update the app and try again.');
   }
@@ -79,4 +79,4 @@ export const wipeAll = async () => {
   });
 };
 
-export const backupFileName = (d = new Date()) => `brew-log-${d.toISOString().slice(0, 10)}.json`;
+export const backupFileName = (d = new Date()) => `brewlab-${d.toISOString().slice(0, 10)}.json`;

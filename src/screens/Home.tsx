@@ -17,12 +17,12 @@ export const Home = () => {
   const lookups = useLookups();
 
   const settings = <Link to="/settings" className="icon-btn" aria-label="Settings"><Icon name="settings" /></Link>;
-  if (!brews || !counts || !activeBeans || !lookups) return <Page title="Brew Log" actions={settings}>{null}</Page>;
+  if (!brews || !counts || !activeBeans || !lookups) return <Page title="BrewLab" actions={settings}>{null}</Page>;
 
   const setupDone = counts.beans > 0 && counts.brewers > 0;
 
   return (
-    <Page title="Brew Log" actions={settings}>
+    <Page title="BrewLab" actions={settings}>
       {!setupDone && brews.length === 0 && (
         <div className="card stack" style={{ marginTop: 8 }}>
           <div className="strong" style={{ fontSize: '1.1rem' }}>Welcome</div>

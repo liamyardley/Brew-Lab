@@ -30,7 +30,7 @@ interface Draft {
   brewedAt: string;
 }
 
-const DRAFT_KEY = 'brew-log:brew-draft';
+const DRAFT_KEY = 'brewlab:brew-draft';
 
 const fromBrew = (b: Brew): Draft => ({
   method: b.method, beanId: b.beanId, brewerId: b.brewerId, grinderId: b.grinderId, grindSetting: b.grindSetting,
