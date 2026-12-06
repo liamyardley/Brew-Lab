@@ -6,6 +6,9 @@ import { METHODS, describeStages } from '../lib/profiles';
 import { formatGrind } from '../lib/grind';
 import { daysOffRoast, formatDuration, formatRatio, relativeDay, timeOfDay } from '../lib/util';
 import { Icon, MethodIcon } from './Icon';
+import { BeansInline } from './Tasting';
+import { bottleneckLabel, hasBalance } from '../lib/tasting';
+import { Radar } from './Radar';
 
 export interface Lookups {
   beans: Map<string, Bean>;
@@ -47,14 +50,23 @@ export const BrewRow = ({ brew, lookups, onAgain, showDate = true, href }: {
       <Link to={href ?? `/brews/${brew.id}`} className="row grow" style={{ textDecoration: 'none', minWidth: 0, alignItems: 'flex-start' }}>
         <span className="method-icon" style={{ width: 38, height: 38 }}><MethodIcon method={brew.method} size={20} /></span>
         <div className="grow" style={{ minWidth: 0 }}>
-          <div className="strong ellipsis">{beanLabel(bean)}</div>
+          <div className="strong ellipsis">{beanLabel(bean)}{brew.drink?.name ? <span className="muted" style={{ fontWeight: 500 }}> · {brew.drink.name}</span> : null}</div>
           <div className="small muted ellipsis">
             {brewer?.name ?? METHODS[brew.method].label}
             {brew.profileName ? ` · ${brew.profileName}` : ''}
           </div>
           <div className="small num ellipsis">{brewNumbers(brew, grinder)}</div>
+          {(brew.tasting?.stars !== undefined || brew.tasting?.bottleneck) && (
+            <div className="row" style={{ gap: 8, marginTop: 4, flexWrap: 'wrap' }}>
+              <BeansInline value={brew.tasting?.stars} size={22} />
+              {brew.tasting?.bottleneck && <span className={`bottleneck-badge ${brew.tasting.bottleneck}`}>{bottleneckLabel(brew.tasting.bottleneck)}</span>}
+            </div>
+          )}
           {showDate && <div className="tiny muted">{relativeDay(brew.brewedAt)} · {timeOfDay(brew.brewedAt)}</div>}
         </div>
+        {hasBalance(brew.tasting) && (
+          <span className="row-radar" aria-hidden="true"><Radar values={brew.tasting!} mini size={64} /></span>
+        )}
       </Link>
       {onAgain && (
         <button className="btn soft sm" style={{ alignSelf: 'center' }} onClick={() => onAgain(brew)} aria-label="Brew again">

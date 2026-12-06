@@ -34,7 +34,7 @@ The build uses relative paths and hash routing, so `dist/` works from any sub-pa
 ## Roadmap
 
 1. **Core logging** (done): beans, kit, profiles, brew again, history, export and import.
-2. **Tasting:** stars, a "what went wrong" tag, food-anchored sliders, "did you taste?" chips and the flavour wheel. Also drink assembly.
-3. **Google Drive backup:** same approach as Little Milestones (`drive.appdata`, Google Identity Services).
+2. **Tasting and drinks** (done): half-star rating, a "what went wrong" tag with a hint for next time, food-anchored balance sliders, "did you taste?" chips and a three-ring flavour wheel. Notes you find are remembered on the bean. Optional drink layer with saved recipes.
+3. **Google Drive backup** (done, needs a client ID; see [DRIVE_SETUP.md](DRIVE_SETUP.md)): connect, back up, restore, auto-backup after changes, a home-screen reminder, and a guard that stops an empty device overwriting a fuller backup.
 4. **LLM features:** Barista AI, bean label scanning, and specs from equipment product links.
 5. **Analytics.**

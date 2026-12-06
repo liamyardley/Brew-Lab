@@ -1,13 +1,15 @@
 import { useEffect, useRef, useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { db } from '../lib/db';
-import { BackupError, backupFileName, exportAll, importAll, wipeAll } from '../lib/backup';
+import { BackupError, backupFileName, exportAll, importAll, importKit, isKitDoc, wipeAll } from '../lib/backup';
 import { Page, Section, useToast } from '../components/ui';
 import { Icon } from '../components/Icon';
+import { DriveBackupCard } from '../components/DriveBackup';
 
 export const Settings = () => {
   const toast = useToast();
   const fileRef = useRef<HTMLInputElement>(null);
+  const kitRef = useRef<HTMLInputElement>(null);
   const [persisted, setPersisted] = useState<boolean | null>(null);
   const [busy, setBusy] = useState(false);
   const counts = useLiveQuery(async () => ({
@@ -46,6 +48,22 @@ export const Settings = () => {
     }
   };
 
+  const doKit = async (file: File) => {
+    try {
+      const raw = JSON.parse(await file.text());
+      if (!isKitDoc(raw)) {
+        toast('That file is not a kit. Full backups go through Import backup.');
+        return;
+      }
+      const s = await importKit(raw);
+      toast(`Added ${s.grinders} grinders, ${s.brewers} brewers, ${s.profiles} profiles`);
+    } catch (e) {
+      toast(e instanceof BackupError ? e.message : 'Could not read that file.');
+    } finally {
+      if (kitRef.current) kitRef.current.value = '';
+    }
+  };
+
   const requestPersist = async () => {
     const ok = await navigator.storage?.persist?.();
     setPersisted(!!ok);
@@ -61,16 +79,29 @@ export const Settings = () => {
 
   return (
     <Page title="Settings" back>
-      <Section title="Backup">
+      <Section title="Google Drive">
+        <DriveBackupCard />
+      </Section>
+
+      <Section title="Backup file">
         <div className="card stack">
           <div className="small muted">
-            Your data lives only in this browser{counts ? ` — ${counts.brews} brews and ${counts.beans} beans` : ''}.
-            Export a file now and then; Google Drive backup is coming in a later update.
+            Everything on this device{counts ? ` — ${counts.brews} brews and ${counts.beans} beans` : ''} as one file you can keep anywhere.
           </div>
           <div className="row" style={{ flexWrap: 'wrap' }}>
-            <button className="btn primary" onClick={doExport}><Icon name="download" size={18} /> Export backup</button>
+            <button className="btn" onClick={doExport}><Icon name="download" size={18} /> Export backup</button>
             <button className="btn" onClick={() => fileRef.current?.click()} disabled={busy}><Icon name="upload" size={18} /> Import backup</button>
             <input ref={fileRef} type="file" accept="application/json,.json" hidden onChange={(e) => e.target.files?.[0] && doImport(e.target.files[0])} />
+          </div>
+        </div>
+      </Section>
+
+      <Section title="Kit">
+        <div className="card stack">
+          <div className="small muted">Add grinders, brewers and profiles from a kit file. Nothing already here is removed.</div>
+          <div className="row">
+            <button className="btn" onClick={() => kitRef.current?.click()}><Icon name="upload" size={18} /> Add kit from a file</button>
+            <input ref={kitRef} type="file" accept="application/json,.json" hidden onChange={(e) => e.target.files?.[0] && doKit(e.target.files[0])} />
           </div>
         </div>
       </Section>

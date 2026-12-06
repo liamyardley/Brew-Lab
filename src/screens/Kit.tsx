@@ -1,8 +1,11 @@
 import { useEffect, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { useLiveQuery } from 'dexie-react-hooks';
-import { db, deleteBrewer, deleteGrinder, saveBrewer, saveGrinder } from '../lib/db';
-import type { Brewer, Grinder, GrindScale, MethodKind } from '../lib/types';
+import { db, deleteBrewer, deleteDrinkRecipe, deleteGrinder, saveBrewer, saveDrinkRecipe, saveGrinder } from '../lib/db';
+import type { Brewer, DrinkIngredient, DrinkRecipe, Grinder, GrindGuide, GrindScale, MethodKind } from '../lib/types';
+import { describeIngredients } from '../lib/tasting';
+import { uid } from '../lib/util';
+import { IngredientRows, sortRecipes } from '../components/Drink';
 import { METHODS, METHOD_ORDER, describeStages } from '../lib/profiles';
 import { grindOptionsCount, isValidScale } from '../lib/grind';
 import { Empty, Field, More, NumberInput, Page, Section, Segmented, TextInput, useToast } from '../components/ui';
@@ -13,7 +16,8 @@ export const Kit = () => {
   const brewers = useLiveQuery(() => db.brewers.toArray(), []);
   const grinders = useLiveQuery(() => db.grinders.toArray(), []);
   const profiles = useLiveQuery(() => db.profiles.toArray(), []);
-  if (!brewers || !grinders || !profiles) return <Page title="Kit">{null}</Page>;
+  const drinks = useLiveQuery(() => db.drinks.toArray(), []);
+  if (!brewers || !grinders || !profiles || !drinks) return <Page title="Kit">{null}</Page>;
   const activeBrewers = brewers.filter((b) => b.isActive).sort((a, b) => METHOD_ORDER.indexOf(a.method) - METHOD_ORDER.indexOf(b.method) || a.name.localeCompare(b.name));
   const activeGrinders = grinders.filter((g) => g.isActive).sort((a, b) => a.name.localeCompare(b.name));
 
@@ -83,6 +87,24 @@ export const Kit = () => {
             );
           })}
         </div>
+      </Section>
+
+      <Section title="Drink recipes" action={<Link to="/kit/drink/new" className="btn soft sm"><Icon name="plus" size={16} /> New</Link>}>
+        {drinks.length ? (
+          <div className="list">
+            {sortRecipes(drinks).map((d) => (
+              <Link key={d.id} to={`/kit/drink/${d.id}`} className="list-item">
+                <div style={{ flex: 1, minWidth: 0 }}>
+                  <div className="ellipsis">{d.favourite && <span style={{ color: 'var(--star)' }}>★ </span>}{d.name}</div>
+                  <div className="tiny muted ellipsis">{describeIngredients(d)}</div>
+                </div>
+                <span className="chev"><Icon name="chev" size={18} /></span>
+              </Link>
+            ))}
+          </div>
+        ) : (
+          <Empty title="No drink recipes yet"><p className="small">Espresso tonic, cortado, a Cubano… Save one from any brew, or add it here.</p></Empty>
+        )}
       </Section>
 
       {(brewers.some((b) => !b.isActive) || grinders.some((g) => !g.isActive)) && (
@@ -177,6 +199,7 @@ export const GrinderForm = () => {
   const [name, setName] = useState('');
   const [scale, setScale] = useState<Partial<GrindScale>>({ min: 0, max: 30, step: 1, unit: 'clicks' });
   const [preview, setPreview] = useState<number | undefined>();
+  const [guides, setGuides] = useState<GrindGuide[]>([]);
   const [productUrl, setProductUrl] = useState('');
   const [notes, setNotes] = useState('');
   const [error, setError] = useState('');
@@ -185,7 +208,7 @@ export const GrinderForm = () => {
     if (!id) return;
     db.grinders.get(id).then((g) => {
       if (!g) return navigate('/kit', { replace: true });
-      setExisting(g); setName(g.name); setScale(g.scale); setProductUrl(g.productUrl ?? ''); setNotes(g.notes ?? '');
+      setExisting(g); setName(g.name); setScale(g.scale); setGuides(g.guides ?? []); setProductUrl(g.productUrl ?? ''); setNotes(g.notes ?? '');
     });
   }, [id, navigate]);
 
@@ -195,6 +218,7 @@ export const GrinderForm = () => {
     if (!valid) return setError('Check the scale: max above min, a step above zero, and no more than 2000 positions.');
     const newId = await saveGrinder({
       id, name: name.trim(), scale: { ...scale, unit: (scale.unit ?? '').trim() } as GrindScale,
+      guides: guides.filter((g) => g.label.trim() && g.max >= g.min).map((g) => ({ ...g, label: g.label.trim() })),
       productUrl: productUrl.trim() || undefined, notes: notes.trim() || undefined, isActive: existing?.isActive ?? true,
     });
     toast(existing ? 'Grinder updated' : 'Grinder added');
@@ -231,12 +255,37 @@ export const GrinderForm = () => {
             <>
               <div className="divider" />
               <div className="label">Preview · {grindOptionsCount(scale)} positions</div>
-              <GrindControl scale={scale} value={preview} onChange={setPreview} />
+              <GrindControl scale={scale} value={preview} onChange={setPreview} guides={guides.filter((g) => g.label.trim())} />
             </>
           ) : (
             <div className="warn-text">Max must be above min and the step above zero.</div>
           )}
         </div>
+
+        <More title="Grind guides" open={guides.length > 0} badge={<span className="small muted" style={{ fontWeight: 400 }}>{guides.length ? `${guides.length}` : 'optional'}</span>}>
+          <div className="hint">Starting ranges per brew method. They show as a green band on the grind control.</div>
+          {guides.map((g) => {
+            const up = (patch: Partial<GrindGuide>) => setGuides(guides.map((x) => (x.id === g.id ? { ...x, ...patch } : x)));
+            return (
+              <div key={g.id} className="stack" style={{ gap: 6, paddingBottom: 10, borderBottom: '1px solid var(--line)' }}>
+                <div className="row" style={{ gap: 6 }}>
+                  <input className="input" style={{ flex: 1 }} value={g.label} placeholder="e.g. V60" aria-label="Guide name" onChange={(e) => up({ label: e.target.value })} />
+                  <select className="input" style={{ width: 'auto' }} value={g.method} aria-label="Method" onChange={(e) => up({ method: e.target.value as MethodKind })}>
+                    {METHOD_ORDER.map((m) => <option key={m} value={m}>{METHODS[m].label}</option>)}
+                  </select>
+                  <button type="button" className="icon-btn sm" aria-label="Remove guide" onClick={() => setGuides(guides.filter((x) => x.id !== g.id))}><Icon name="x" size={18} /></button>
+                </div>
+                <div className="grid-2">
+                  <NumberInput value={g.min} onChange={(v) => up({ min: v ?? 0 })} ariaLabel="From" placeholder="From" />
+                  <NumberInput value={g.max} onChange={(v) => up({ max: v ?? 0 })} ariaLabel="To" placeholder="To" />
+                </div>
+              </div>
+            );
+          })}
+          <button type="button" className="btn soft sm" style={{ alignSelf: 'flex-start' }} onClick={() => setGuides([...guides, { id: uid(), label: '', method: 'filter', min: scale.min ?? 0, max: scale.min ?? 0 }])}>
+            <Icon name="plus" size={16} /> Guide
+          </button>
+        </More>
 
         <More title="Link & notes" open={!!(existing?.productUrl || existing?.notes)}>
           <Field label="Product page" hint="Saved now; later the app can read specs from it."><TextInput value={productUrl} onChange={setProductUrl} type="url" inputMode="url" placeholder="https://" /></Field>
@@ -250,6 +299,66 @@ export const GrinderForm = () => {
             {existing.isActive && <button className="btn danger" onClick={remove}><Icon name="trash" size={18} /> Remove</button>}
           </div>
         )}
+      </div>
+    </Page>
+  );
+};
+
+export const DrinkRecipeForm = () => {
+  const { id } = useParams();
+  const navigate = useNavigate();
+  const toast = useToast();
+  const [existing, setExisting] = useState<DrinkRecipe | undefined>();
+  const [name, setName] = useState('');
+  const [ingredients, setIngredients] = useState<DrinkIngredient[]>([{ id: uid(), item: '' }]);
+  const [notes, setNotes] = useState('');
+  const [favourite, setFavourite] = useState(false);
+  const [error, setError] = useState('');
+
+  useEffect(() => {
+    if (!id) return;
+    db.drinks.get(id).then((d) => {
+      if (!d) return navigate('/kit', { replace: true });
+      setExisting(d); setName(d.name); setIngredients(d.ingredients.length ? d.ingredients : [{ id: uid(), item: '' }]);
+      setNotes(d.notes ?? ''); setFavourite(d.favourite);
+    });
+  }, [id, navigate]);
+
+  const save = async () => {
+    if (!name.trim()) return setError('Give the drink a name.');
+    if (!ingredients.some((i) => i.item.trim())) return setError('Add at least one ingredient.');
+    await saveDrinkRecipe({
+      id, name: name.trim(), favourite, notes: notes.trim() || undefined,
+      ingredients: ingredients.map((i) => ({ ...i, item: i.item.trim(), amount: i.amount?.trim() || undefined })),
+    });
+    toast(existing ? 'Drink updated' : 'Drink saved');
+    navigate('/kit', { replace: true });
+  };
+
+  const remove = async () => {
+    if (!existing || !confirm(`Delete the drink "${existing.name}"? Past brews keep their own copy.`)) return;
+    await deleteDrinkRecipe(existing.id);
+    toast('Drink deleted');
+    navigate('/kit', { replace: true });
+  };
+
+  return (
+    <Page title={existing ? 'Edit drink' : 'New drink'} back>
+      <div className="stack" style={{ marginTop: 8, gap: 14 }}>
+        <Field label="Name"><TextInput value={name} onChange={setName} placeholder="e.g. Cherry espresso tonic" autoFocus={!existing} /></Field>
+        <div className="field">
+          <label>Added to the coffee</label>
+          <IngredientRows ingredients={ingredients} onChange={setIngredients} />
+        </div>
+        <Field label="How to put it together"><textarea className="input" value={notes} onChange={(e) => setNotes(e.target.value)} /></Field>
+        <label className="row" style={{ cursor: 'pointer' }}>
+          <input type="checkbox" checked={favourite} onChange={(e) => setFavourite(e.target.checked)} style={{ width: 20, height: 20 }} />
+          <span>Favourite — show it first</span>
+        </label>
+        <div className="hint">The coffee itself (dose, grind, profile) lives on each brew. Use Brew again on a brew with this drink to repeat the whole thing.</div>
+        {error && <div className="error-text">{error}</div>}
+        <button className="btn primary big block" onClick={save}>{existing ? 'Save changes' : 'Save drink'}</button>
+        {existing && <div className="row"><button className="btn danger" onClick={remove}><Icon name="trash" size={18} /> Delete</button></div>}
       </div>
     </Page>
   );

@@ -2,7 +2,8 @@
 // the functions here so bean weights stay consistent with the brew log.
 
 import Dexie, { type EntityTable } from 'dexie';
-import type { Bean, Brew, Brewer, Grinder, MethodKind, Profile } from './types';
+import type { Bean, Brew, Brewer, DrinkRecipe, Grinder, MethodKind, Profile, Tasting } from './types';
+import { mergeNotes, normaliseDrink, normaliseTasting } from './tasting';
 import { BUILT_IN_PROFILES } from './profiles';
 import { nowIso, uid } from './util';
 
@@ -12,6 +13,7 @@ export class BrewDB extends Dexie {
   grinders!: EntityTable<Grinder, 'id'>;
   profiles!: EntityTable<Profile, 'id'>;
   brews!: EntityTable<Brew, 'id'>;
+  drinks!: EntityTable<DrinkRecipe, 'id'>;
 
   constructor(name = 'brewlab') {
     super(name);
@@ -22,6 +24,8 @@ export class BrewDB extends Dexie {
       profiles: 'id, method',
       brews: 'id, brewedAt, beanId, method, brewerId',
     });
+    // v2: saved drink recipes (tasting and drink layers live on the brew itself).
+    this.version(2).stores({ drinks: 'id, name' });
     // Keep built-in profiles current on every open; user profiles are untouched.
     this.on('ready', async () => {
       await this.profiles.bulkPut(BUILT_IN_PROFILES);
@@ -158,8 +162,43 @@ export const saveBrew = async (input: BrewInput): Promise<string> =>
     }
     await adjustBean(input.beanId, -input.doseG);
     const id = existing?.id ?? input.id ?? uid();
-    await db.brews.put({ ...input, id, createdAt: existing?.createdAt ?? now, updatedAt: now });
+    const tasting = normaliseTasting(input.tasting);
+    await db.brews.put({
+      ...input,
+      tasting,
+      drink: normaliseDrink(input.drink),
+      id,
+      createdAt: existing?.createdAt ?? now,
+      updatedAt: now,
+    });
+    await discoverNotes(input.beanId, tasting?.notes ?? []);
     return id;
+  });
+
+/**
+ * Notes tasted in a cup that the roaster did not list are remembered on the
+ * bean, so they show up as one-tap chips next time.
+ */
+const discoverNotes = async (beanId: string, notes: string[]) => {
+  if (!notes.length) return;
+  const bean = await db.beans.get(beanId);
+  if (!bean) return;
+  const roaster = new Set(bean.roasterNotes.map((n) => n.toLowerCase()));
+  const fresh = notes.filter((n) => !roaster.has(n.toLowerCase()));
+  const merged = mergeNotes(bean.discoveredNotes, fresh);
+  if (merged.length !== bean.discoveredNotes.length) {
+    await db.beans.update(beanId, { discoveredNotes: merged, updatedAt: nowIso() });
+  }
+};
+
+/** Update only the tasting of a brew (used by the quick rating on the brew page). */
+export const saveTasting = async (brewId: string, tasting: Tasting) =>
+  db.transaction('rw', db.brews, db.beans, async () => {
+    const brew = await db.brews.get(brewId);
+    if (!brew) return;
+    const t = normaliseTasting(tasting);
+    await db.brews.update(brewId, { tasting: t, updatedAt: nowIso() });
+    await discoverNotes(brew.beanId, t?.notes ?? []);
   });
 
 /** Delete a brew and put its dose back on the bag. */
@@ -181,3 +220,21 @@ export const lastBrewFor = async (beanId: string, method: MethodKind): Promise<B
   const list = await db.brews.where('beanId').equals(beanId).filter((b) => b.method === method).toArray();
   return list.sort((a, b) => b.brewedAt.localeCompare(a.brewedAt))[0];
 };
+
+// --- Drink recipes ----------------------------------------------------------
+
+export const saveDrinkRecipe = async (input: Omit<DrinkRecipe, 'id' | 'createdAt' | 'updatedAt'> & { id?: string }) => {
+  const now = nowIso();
+  const existing = input.id ? await db.drinks.get(input.id) : undefined;
+  const id = existing?.id ?? input.id ?? uid();
+  await db.drinks.put({
+    ...input,
+    ingredients: input.ingredients.filter((i) => i.item.trim()),
+    id,
+    createdAt: existing?.createdAt ?? now,
+    updatedAt: now,
+  });
+  return id;
+};
+
+export const deleteDrinkRecipe = (id: string) => db.drinks.delete(id);

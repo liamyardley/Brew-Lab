@@ -2,9 +2,10 @@ import { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { db, lastBrewFor, recentBrews, saveBrew, saveProfile } from '../lib/db';
-import type { Brew, MethodKind, Stage } from '../lib/types';
+import type { Brew, DrinkAssembly, MethodKind, Stage, Tasting } from '../lib/types';
+import { emptyTasting, hasTasting } from '../lib/tasting';
 import { BUILT_IN_PROFILES, METHODS, cloneStages, describeStages, waterSoFar } from '../lib/profiles';
-import { formatGrind, snapGrind } from '../lib/grind';
+import { guidesFor, snapGrind } from '../lib/grind';
 import { daysOffRoast, formatRatio, nowIso, relativeDay } from '../lib/util';
 import { DurationInput, Field, More, NumberInput, Page, Section, useToast } from '../components/ui';
 import { GrindControl } from '../components/GrindControl';
@@ -12,6 +13,8 @@ import { ProfileGraph } from '../components/ProfileGraph';
 import { StageEditor } from '../components/StageEditor';
 import { brewNumbers } from '../components/shared';
 import { Icon } from '../components/Icon';
+import { TastingEditor } from '../components/Tasting';
+import { DrinkEditor, emptyDrink } from '../components/Drink';
 
 interface Draft {
   method: MethodKind;
@@ -27,6 +30,8 @@ interface Draft {
   profileId?: string;
   profileName?: string;
   notes: string;
+  tasting: Tasting;
+  drink?: DrinkAssembly;
   brewedAt: string;
 }
 
@@ -36,12 +41,15 @@ const fromBrew = (b: Brew): Draft => ({
   method: b.method, beanId: b.beanId, brewerId: b.brewerId, grinderId: b.grinderId, grindSetting: b.grindSetting,
   doseG: b.doseG, outG: b.outG, waterTempC: b.waterTempC, totalTimeS: b.totalTimeS, stages: cloneStages(b.stages),
   profileId: b.profileId, profileName: b.profileName, notes: b.notes ?? '', brewedAt: b.brewedAt,
+  tasting: b.tasting ? { ...b.tasting, notes: [...b.tasting.notes] } : emptyTasting(),
+  drink: b.drink ? { ...b.drink, ingredients: b.drink.ingredients.map((i) => ({ ...i })) } : undefined,
 });
 
-/** Settings carried over by "use last settings" / brew again (not bean, notes or date). */
+/** Settings carried over by "use last settings" / brew again (not bean, notes, tasting or date). */
 const settingsFrom = (b: Brew): Partial<Draft> => ({
   brewerId: b.brewerId, grinderId: b.grinderId, grindSetting: b.grindSetting, doseG: b.doseG, outG: b.outG,
   waterTempC: b.waterTempC, totalTimeS: b.totalTimeS, stages: cloneStages(b.stages), profileId: b.profileId, profileName: b.profileName,
+  drink: b.drink ? { ...b.drink, ingredients: b.drink.ingredients.map((i) => ({ ...i })) } : undefined,
 });
 
 const freshDraft = async (method: MethodKind): Promise<Draft> => {
@@ -65,6 +73,7 @@ const freshDraft = async (method: MethodKind): Promise<Draft> => {
     profileId: profile.id,
     profileName: profile.name,
     notes: '',
+    tasting: emptyTasting(),
     brewedAt: nowIso(),
   };
 };
@@ -118,11 +127,12 @@ export const BrewForm = () => {
       if (!d && params.get('from')) {
         const b = await db.brews.get(params.get('from')!);
         if (b) {
-          d = { ...fromBrew(b), notes: '', brewedAt: nowIso() };
+          d = { ...fromBrew(b), notes: '', tasting: emptyTasting(), brewedAt: nowIso() };
           src = b.id;
         }
       }
       if (!d) d = await freshDraft((params.get('method') as MethodKind) || 'espresso');
+      if (!d.tasting) d = { ...d, tasting: emptyTasting() };
       for (const key of ['bean', 'brewer', 'grinder'] as const) {
         const v = params.get(key);
         if (v) d = { ...d, [`${key}Id`]: v };
@@ -216,6 +226,8 @@ export const BrewForm = () => {
         profileId: draft.profileId,
         profileName: profileLabel(draft.profileName, modified),
         notes: draft.notes.trim() || undefined,
+        tasting: draft.tasting,
+        drink: draft.drink,
         brewedAt: draft.brewedAt,
       });
       try { sessionStorage.removeItem(DRAFT_KEY); } catch { /* ignore */ }
@@ -289,7 +301,7 @@ export const BrewForm = () => {
           ) : (
             <Link className="btn soft block" to={`/kit/grinder/new?return=${resumeUrl}`}><Icon name="plus" size={18} /> Add a grinder</Link>
           )}
-          {grinder && <GrindControl scale={grinder.scale} value={draft.grindSetting} onChange={(v) => set({ grindSetting: v })} />}
+          {grinder && <GrindControl scale={grinder.scale} value={draft.grindSetting} onChange={(v) => set({ grindSetting: v })} guides={guidesFor(grinder, method, brewers.find((b) => b.id === draft.brewerId)?.name)} />}
         </div>
       </Section>
 
@@ -351,10 +363,28 @@ export const BrewForm = () => {
         </div>
       </Section>
 
+      {/* ---- Drink (layer 2) ---------------------------------------------- */}
+      <Section title="Drink">
+        {draft.drink ? (
+          <div className="card"><DrinkEditor drink={draft.drink} onChange={(drink) => set({ drink })} /></div>
+        ) : (
+          <button type="button" className="btn soft block" onClick={() => set({ drink: emptyDrink() })}>
+            <Icon name="plus" size={18} /> Make it a drink (tonic, milk, syrup…)
+          </button>
+        )}
+      </Section>
+
+      {/* ---- Taste -------------------------------------------------------- */}
+      <Section title="Taste" action={<span className="small muted">{hasTasting(draft.tasting) ? '' : 'optional — or rate it after'}</span>}>
+        <div className="card">
+          <TastingEditor tasting={draft.tasting} onChange={(tasting) => set({ tasting })} bean={bean} openDetail={!!editId} />
+        </div>
+      </Section>
+
       {/* ---- Notes -------------------------------------------------------- */}
       <Section title="Notes">
         <div className="stack">
-          <textarea className="input" placeholder="Anything worth remembering — taste comes in the next update" value={draft.notes} onChange={(e) => set({ notes: e.target.value })} />
+          <textarea className="input" placeholder="Anything worth remembering" value={draft.notes} onChange={(e) => set({ notes: e.target.value })} />
           <More title="Date & time" badge={<span className="small muted" style={{ fontWeight: 400 }}>{relativeDay(draft.brewedAt)}</span>}>
             <input
               className="input"
@@ -367,7 +397,7 @@ export const BrewForm = () => {
       </Section>
 
       {grinder && draft.grindSetting === undefined && (
-        <div className="hint" style={{ marginTop: 12 }}>No grind setting yet — tap − or + above to set one ({formatGrind(grinder.scale, snapGrind(grinder.scale, (grinder.scale.min + grinder.scale.max) / 2))} is the middle).</div>
+        <div className="hint" style={{ marginTop: 12 }}>No grind setting yet — tap − or + above{guidesFor(grinder, method).length ? ', or a guide range,' : ''} to set one.</div>
       )}
       {error && <div className="error-text" style={{ marginTop: 12 }}>{error}</div>}
       <div className="sticky-save">

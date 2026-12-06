@@ -46,10 +46,21 @@ export interface GrindScale {
   unit: string;
 }
 
+/** A suggested setting range on one grinder, e.g. "V60: 27–32 clicks". */
+export interface GrindGuide {
+  id: string;
+  label: string;
+  method: MethodKind;
+  min: number;
+  max: number;
+}
+
 export interface Grinder {
   id: string;
   name: string;
   scale: GrindScale;
+  /** Optional starting ranges per brew method (from the maker, reviews or your own notes). */
+  guides?: GrindGuide[];
   productUrl?: string;
   notes?: string;
   isActive: boolean;
@@ -108,7 +119,53 @@ export interface Brew {
   profileId?: string;
   profileName?: string;
   notes?: string;
+  /** Optional three-tier tasting. Every field inside is optional too. */
+  tasting?: Tasting;
+  /** Optional second layer: what was added to the coffee to make a drink. */
+  drink?: DrinkAssembly;
   brewedAt: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export type Bottleneck = 'spot_on' | 'too_sour' | 'too_bitter' | 'too_weak' | 'too_heavy';
+
+export interface Tasting {
+  /** Tier 1: 0.5–5 in half steps. */
+  stars?: number;
+  /** Tier 1: why it missed five stars (or that the brew itself was spot on). */
+  bottleneck?: Bottleneck;
+  /** Tier 2: food-anchored taste profile, 1–5, drawn as a radar. */
+  aroma?: number;
+  acidity?: number;
+  sweetness?: number;
+  body?: number;
+  bitterness?: number;
+  /** Tier 3: flavours confirmed in this cup. */
+  notes: string[];
+}
+
+export interface DrinkIngredient {
+  id: string;
+  item: string;
+  /** Free text so "120 ml", "15 g" and "2 cubes" all work. */
+  amount?: string;
+}
+
+export interface DrinkAssembly {
+  name?: string;
+  ingredients: DrinkIngredient[];
+  notes?: string;
+  /** The saved recipe this came from, if any. */
+  recipeId?: string;
+}
+
+export interface DrinkRecipe {
+  id: string;
+  name: string;
+  ingredients: DrinkIngredient[];
+  notes?: string;
+  favourite: boolean;
   createdAt: string;
   updatedAt: string;
 }

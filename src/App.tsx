@@ -6,12 +6,14 @@ import { NewBrew, StartFrom } from './screens/NewBrew';
 import { BrewForm } from './screens/BrewForm';
 import { BrewDetail, History } from './screens/History';
 import { BeanDetail, BeanForm, Beans } from './screens/Beans';
-import { BrewerForm, GrinderForm, Kit } from './screens/Kit';
+import { BrewerForm, DrinkRecipeForm, GrinderForm, Kit } from './screens/Kit';
 import { ProfileEditor } from './screens/ProfileEditor';
 import { Settings } from './screens/Settings';
+import { useAutoBackup } from './lib/driveActions';
 
 export const App = () => {
   const { pathname } = useLocation();
+  useAutoBackup();
   useEffect(() => {
     // Newer Chrome returns a Promise from scrollTo; don't hand it to React.
     window.scrollTo(0, 0);
@@ -35,6 +37,8 @@ export const App = () => {
         <Route path="/kit/brewer/:id" element={<BrewerForm />} />
         <Route path="/kit/grinder/new" element={<GrinderForm />} />
         <Route path="/kit/grinder/:id" element={<GrinderForm />} />
+        <Route path="/kit/drink/new" element={<DrinkRecipeForm />} />
+        <Route path="/kit/drink/:id" element={<DrinkRecipeForm />} />
         <Route path="/kit/profile/new" element={<ProfileEditor />} />
         <Route path="/kit/profile/:id" element={<ProfileEditor />} />
         <Route path="/settings" element={<Settings />} />

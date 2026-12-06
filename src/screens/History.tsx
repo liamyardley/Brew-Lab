@@ -1,8 +1,11 @@
-import { Fragment, useState } from 'react';
+import { Fragment, useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useLiveQuery } from 'dexie-react-hooks';
-import { db, deleteBrew } from '../lib/db';
-import type { MethodKind } from '../lib/types';
+import { db, deleteBrew, saveTasting } from '../lib/db';
+import type { Bean, MethodKind, Tasting } from '../lib/types';
+import type { BalanceKey } from '../lib/tasting';
+import { averageBalance, describeIngredients, emptyTasting, hasTasting } from '../lib/tasting';
+import { TastingEditor } from '../components/Tasting';
 import { METHODS, METHOD_ORDER } from '../lib/profiles';
 import { formatGrind } from '../lib/grind';
 import { daysOffRoast, formatDuration, formatRatio, relativeDay, timeOfDay } from '../lib/util';
@@ -65,6 +68,13 @@ export const BrewDetail = () => {
   const toast = useToast();
   const brew = useLiveQuery(async () => (await db.brews.get(id)) ?? null, [id]);
   const lookups = useLookups();
+  // This bean's average taste profile from its other brews, drawn faintly behind this cup's.
+  const beanAverage = useLiveQuery(async () => {
+    if (!brew) return undefined;
+    const others = (await db.brews.where('beanId').equals(brew.beanId).toArray()).filter((b) => b.id !== brew.id);
+    const avg = averageBalance(others.map((b) => b.tasting));
+    return Object.keys(avg).length ? avg : undefined;
+  }, [brew?.id, brew?.beanId]);
   if (brew === undefined || !lookups) return <Page title="Brew" back>{null}</Page>;
   if (brew === null) return <Page title="Brew" back="/brews"><Empty title="Brew not found" /></Page>;
 
@@ -107,6 +117,12 @@ export const BrewDetail = () => {
         <div className="stat"><span className="v">{formatRatio(brew.doseG, brew.outG) ?? '—'}</span><span className="k">Ratio</span></div>
       </div>
 
+      <Section title={hasTasting(brew.tasting) ? 'Taste' : 'How was it?'}>
+        <div className="card">
+          <QuickTasting key={brew.id} brewId={brew.id} initial={brew.tasting} bean={bean} compare={beanAverage} />
+        </div>
+      </Section>
+
       <Link to={`/brew/form?from=${brew.id}`} className="btn primary big block" style={{ marginTop: 14 }}>
         <Icon name="repeat" /> Brew again
       </Link>
@@ -126,6 +142,15 @@ export const BrewDetail = () => {
         </Section>
       )}
 
+      {brew.drink && (
+        <Section title={brew.drink.name ?? 'Drink'}>
+          <div className="card stack" style={{ gap: 6 }}>
+            <div>{describeIngredients(brew.drink)}</div>
+            {brew.drink.notes && <div className="small muted" style={{ whiteSpace: 'pre-wrap' }}>{brew.drink.notes}</div>}
+          </div>
+        </Section>
+      )}
+
       {brew.notes && (
         <Section title="Notes">
           <div className="card" style={{ whiteSpace: 'pre-wrap' }}>{brew.notes}</div>
@@ -137,4 +162,32 @@ export const BrewDetail = () => {
       </Section>
     </Page>
   );
+};
+
+/** Rate straight from the brew page; every change is saved as you go. */
+const QuickTasting = ({ brewId, initial, bean, compare }: {
+  brewId: string; initial?: Tasting; bean?: Bean; compare?: Partial<Record<BalanceKey, number>>;
+}) => {
+  const [tasting, setTasting] = useState<Tasting>(initial ?? emptyTasting());
+  const pending = useRef<Tasting | null>(null);
+  const timer = useRef<number | undefined>(undefined);
+
+  const flush = () => {
+    window.clearTimeout(timer.current);
+    if (pending.current) {
+      saveTasting(brewId, pending.current);
+      pending.current = null;
+    }
+  };
+  // Save whatever is still waiting if the page is left mid-debounce.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  useEffect(() => flush, []);
+
+  const change = (t: Tasting) => {
+    setTasting(t);
+    pending.current = t;
+    window.clearTimeout(timer.current);
+    timer.current = window.setTimeout(flush, 250);
+  };
+  return <TastingEditor tasting={tasting} onChange={change} bean={bean} openDetail compare={compare} />;
 };

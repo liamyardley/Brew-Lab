@@ -4,6 +4,8 @@ import { db, recentBrews } from '../lib/db';
 import { Page, Section } from '../components/ui';
 import { BeanCard, BrewRow, useLookups } from '../components/shared';
 import { Icon } from '../components/Icon';
+import { BackupReminder } from '../components/DriveBackup';
+import { driveConfigured } from '../config';
 
 export const Home = () => {
   const navigate = useNavigate();
@@ -12,6 +14,7 @@ export const Home = () => {
     beans: await db.beans.filter((b) => b.isActive).count(),
     brewers: await db.brewers.filter((b) => b.isActive).count(),
     grinders: await db.grinders.filter((g) => g.isActive).count(),
+    brews: await db.brews.count(),
   }), []);
   const activeBeans = useLiveQuery(async () => (await db.beans.toArray()).filter((b) => b.isActive).sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)), []);
   const lookups = useLookups();
@@ -32,8 +35,13 @@ export const Home = () => {
             <SetupStep done={counts.brewers > 0} to="/kit/brewer/new" label="Add a brewer (machine, V60, Chemex…)" />
             <SetupStep done={counts.grinders > 0} to="/kit/grinder/new" label="Add a grinder and its scale" />
           </div>
+          {driveConfigured() && (
+            <Link to="/settings" className="small" style={{ color: 'var(--accent)' }}>New phone? Restore from Google Drive →</Link>
+          )}
         </div>
       )}
+
+      <BackupReminder brews={counts.brews} />
 
       <Link to="/brew/new" className="btn primary big block hero-btn" style={{ marginTop: 12 }}>
         <Icon name="plus" /> New brew

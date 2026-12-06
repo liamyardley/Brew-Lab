@@ -2,7 +2,10 @@ import { Fragment, useEffect, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { db, deleteBean, saveBean, setBeanActive } from '../lib/db';
-import type { Bean } from '../lib/types';
+import type { Bean, Brew } from '../lib/types';
+import { averageBalance } from '../lib/tasting';
+import { Radar } from '../components/Radar';
+import { BeansInline } from '../components/Tasting';
 import { daysOffRoast, parseTags, todayLocal } from '../lib/util';
 import { Empty, Field, More, NumberInput, Page, Section, Segmented, TextInput, useToast } from '../components/ui';
 import { BeanCard, BrewRow, useLookups } from '../components/shared';
@@ -164,6 +167,12 @@ export const BeanForm = () => {
   );
 };
 
+const avgRating = (brews?: Brew[]): number | null => {
+  const rated = (brews ?? []).map((b) => b.tasting?.stars).filter((s): s is number => s !== undefined);
+  if (!rated.length) return null;
+  return Math.round((rated.reduce((a, b) => a + b, 0) / rated.length) * 10) / 10;
+};
+
 export const BeanDetail = () => {
   const { id = '' } = useParams();
   const navigate = useNavigate();
@@ -195,10 +204,11 @@ export const BeanDetail = () => {
       actions={<Link to={`/beans/${bean.id}/edit`} className="icon-btn" aria-label="Edit bean"><Icon name="edit" /></Link>}
     >
       <div className="muted" style={{ marginTop: -4 }}>{bean.roaster}</div>
-      <div className="card grid-3" style={{ marginTop: 14 }}>
+      <div className="card stat-grid" style={{ marginTop: 14 }}>
         <div className="stat"><span className="v">{Math.max(0, Math.round(bean.remainingWeightG))}g</span><span className="k">Left</span></div>
         <div className="stat"><span className="v">{days ?? '—'}</span><span className="k">Days off roast</span></div>
         <div className="stat"><span className="v">{brews?.length ?? 0}</span><span className="k">Brews</span></div>
+        <div className="stat"><span className="v">{avgRating(brews)?.toFixed(1) ?? '—'}</span><span className="k">Avg rating</span></div>
       </div>
 
       {bean.isActive && (
@@ -207,8 +217,18 @@ export const BeanDetail = () => {
         </Link>
       )}
 
+      {brews && Object.keys(averageBalance(brews.map((b) => b.tasting))).length > 0 && (
+        <Section title="Average taste profile">
+          <div className="card stack" style={{ gap: 6 }}>
+            {avgRating(brews) !== null && <div style={{ textAlign: 'center' }}><BeansInline value={Math.round(avgRating(brews)! * 2) / 2} size={26} /></div>}
+            <Radar values={averageBalance(brews.map((b) => b.tasting))} />
+            <div className="tiny muted" style={{ textAlign: 'center' }}>Across {brews.filter((b) => b.tasting).length} rated brew{brews.filter((b) => b.tasting).length === 1 ? '' : 's'}</div>
+          </div>
+        </Section>
+      )}
+
       {(bean.roasterNotes.length > 0 || bean.discoveredNotes.length > 0) && (
-        <Section title="Tasting notes">
+        <Section title="Tasting notes" action={bean.discoveredNotes.length ? <span className="tag tiny" style={{ background: 'var(--accent-soft)' }}>found by you</span> : undefined}>
           <div className="tags">
             {bean.roasterNotes.map((n) => <span key={n} className="tag">{n}</span>)}
             {bean.discoveredNotes.filter((n) => !bean.roasterNotes.includes(n)).map((n) => <span key={n} className="tag" style={{ background: 'var(--accent-soft)' }}>{n}</span>)}
