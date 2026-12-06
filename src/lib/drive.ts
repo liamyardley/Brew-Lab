@@ -18,14 +18,24 @@ const API = 'https://www.googleapis.com/drive/v3';
 const UPLOAD = 'https://www.googleapis.com/upload/drive/v3';
 const BOUNDARY = 'brewlab-boundary-7c41e9';
 
+/**
+ * Why Google refused: `expired` (sign in again), `scope` (the Drive box was
+ * left unticked on the consent screen), `disabled` (the Drive API is not
+ * turned on in the Google Cloud project), or anything else.
+ */
+export type DriveProblem = 'expired' | 'scope' | 'disabled' | 'other';
+
 export class DriveError extends Error {
-  constructor(message: string, readonly status?: number) {
+  constructor(message: string, readonly status?: number, readonly problem: DriveProblem = 'other') {
     super(message);
   }
 }
 
-/** True when the token is no longer accepted and the user must sign in again. */
-export const isAuthError = (e: unknown) => e instanceof DriveError && (e.status === 401 || e.status === 403);
+/** True when signing in again could fix it. */
+export const isAuthError = (e: unknown) => e instanceof DriveError && (e.problem === 'expired' || e.problem === 'scope');
+
+export const SCOPE_MESSAGE =
+  'BrewLab was not given access to its Google Drive folder. Connect again and tick the box that lets BrewLab see and manage its own configuration data in your Google Drive.';
 
 type Fetch = (input: string, init?: RequestInit) => Promise<Response>;
 let doFetch: Fetch = (input, init) => fetch(input, init);
@@ -40,11 +50,27 @@ const auth = (token: string) => ({ Authorization: `Bearer ${token}` });
 const check = async (res: Response, what: string): Promise<Response> => {
   if (res.ok) return res;
   let detail = '';
+  const reasons: string[] = [];
   try {
-    detail = ((await res.json()) as { error?: { message?: string } })?.error?.message ?? '';
+    const err = ((await res.json()) as {
+      error?: { message?: string; errors?: { reason?: string }[]; details?: { reason?: string }[] };
+    })?.error;
+    detail = err?.message ?? '';
+    for (const x of [...(err?.errors ?? []), ...(err?.details ?? [])]) if (x?.reason) reasons.push(x.reason);
   } catch { /* not JSON */ }
-  if (res.status === 401 || res.status === 403) {
-    throw new DriveError('Google sign-in has expired. Connect again to continue.', res.status);
+  const has = (...r: string[]) => reasons.some((x) => r.includes(x));
+  if (res.status === 401) {
+    throw new DriveError('Google sign-in has expired. Connect again to continue.', res.status, 'expired');
+  }
+  if (res.status === 403 && (has('accessNotConfigured', 'SERVICE_DISABLED') || /has not been used|is disabled/i.test(detail))) {
+    throw new DriveError(
+      'The Google Drive API is not turned on for this app. In Google Cloud, open APIs & Services → Library, find Google Drive API and press Enable, then try again in a few minutes.',
+      res.status,
+      'disabled',
+    );
+  }
+  if (res.status === 403 && (has('insufficientPermissions', 'ACCESS_TOKEN_SCOPE_INSUFFICIENT') || /insufficient authentication scopes/i.test(detail))) {
+    throw new DriveError(SCOPE_MESSAGE, res.status, 'scope');
   }
   throw new DriveError(`${what} failed (${res.status})${detail ? `: ${detail}` : ''}`, res.status);
 };

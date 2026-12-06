@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { BrewDB, db, saveBean, saveBrew, useDatabase } from './db';
-import { BACKUP_NAME, backupToDrive, deleteDriveBackup, remoteInfo, restoreFromDrive, setDriveFetch } from './drive';
+import { BACKUP_NAME, backupToDrive, deleteDriveBackup, isAuthError, remoteInfo, restoreFromDrive, setDriveFetch } from './drive';
 
 /** A tiny in-memory stand-in for the parts of the Drive API we use. */
 const fakeDrive = (token = 'good') => {
@@ -107,5 +107,23 @@ describe('Google Drive backup', () => {
     expect(await deleteDriveBackup('good')).toBe(1);
     expect(await remoteInfo('good')).toBeNull();
     expect(await restoreFromDrive('good')).toBeNull();
+  });
+
+  it('tells a switched-off Drive API and a missing permission apart from an expired sign-in', async () => {
+    const reply = (body: unknown) => setDriveFetch(async () => new Response(JSON.stringify(body), { status: 403 }));
+    reply({ error: { code: 403, message: 'Google Drive API has not been used in project 1 before or it is disabled.', errors: [{ reason: 'accessNotConfigured' }] } });
+    const off = await remoteInfo('t').catch((e) => e);
+    expect(off).toMatchObject({ status: 403, problem: 'disabled' });
+    expect(isAuthError(off)).toBe(false);
+
+    reply({ error: { code: 403, message: 'Request had insufficient authentication scopes.', details: [{ reason: 'ACCESS_TOKEN_SCOPE_INSUFFICIENT' }] } });
+    const scope = await remoteInfo('t').catch((e) => e);
+    expect(scope).toMatchObject({ problem: 'scope' });
+    expect(isAuthError(scope)).toBe(true);
+
+    reply({ error: { code: 403, message: 'The user has exceeded their Drive storage quota', errors: [{ reason: 'storageQuotaExceeded' }] } });
+    const other = await remoteInfo('t').catch((e) => e);
+    expect(other).toMatchObject({ problem: 'other' });
+    expect(other.message).toContain('storage quota');
   });
 });

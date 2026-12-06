@@ -2,7 +2,7 @@ import { useEffect, useRef } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { db } from './db';
 import { driveConfigured } from '../config';
-import { backupToDrive, isAuthError, restoreFromDrive, deleteDriveBackup, remoteInfo, type BackupResult } from './drive';
+import { backupToDrive, DriveError, isAuthError, restoreFromDrive, deleteDriveBackup, remoteInfo, type BackupResult } from './drive';
 import { cachedToken, forgetToken, signIn, signOut } from './googleAuth';
 import { getDriveState, setDriveState } from './driveState';
 
@@ -14,7 +14,8 @@ const withToken = async <T,>(fn: (token: string) => Promise<T>, consent = false)
   } catch (e) {
     if (!isAuthError(e)) throw e;
     forgetToken();
-    return fn(await signIn());
+    // A missing Drive permission needs the consent screen again, not just a fresh token.
+    return fn(await signIn({ consent: e instanceof DriveError && e.problem === 'scope' }));
   }
 };
 

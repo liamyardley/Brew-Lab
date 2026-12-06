@@ -5,9 +5,9 @@
 // still valid.
 
 import { GOOGLE_CLIENT_ID } from '../config';
-import { DRIVE_SCOPE } from './drive';
+import { DRIVE_SCOPE, SCOPE_MESSAGE } from './drive';
 
-interface TokenResponse { access_token?: string; expires_in?: number; error?: string; error_description?: string }
+interface TokenResponse { access_token?: string; expires_in?: number; scope?: string; error?: string; error_description?: string }
 interface TokenClient { requestAccessToken: (o?: { prompt?: string }) => void }
 interface GoogleOAuth2 {
   initTokenClient: (cfg: {
@@ -82,6 +82,11 @@ export const signIn = async (opts: { consent?: boolean } = {}): Promise<string> 
       callback: (r) => {
         if (r.error || !r.access_token) {
           reject(new Error(r.error_description || r.error || 'Google sign-in was cancelled.'));
+          return;
+        }
+        // Google lets people untick individual permissions; without this one every Drive call fails.
+        if (r.scope && !r.scope.split(' ').includes(DRIVE_SCOPE)) {
+          reject(new Error(SCOPE_MESSAGE));
           return;
         }
         const expiresAt = Date.now() + Math.max(60, (r.expires_in ?? 3600) - 60) * 1000;
