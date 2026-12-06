@@ -14,9 +14,12 @@ export default defineConfig({
       registerType: 'autoUpdate',
       includeAssets: ['icon.svg', 'apple-touch-icon.png'],
       manifest: {
+        // A fixed identity for the installed app. Changing it makes Android treat
+        // BrewLab as a new app (used once to get past a broken first install).
+        id: 'brewlab-app',
         name: 'BrewLab',
         short_name: 'BrewLab',
-        description: 'Log coffee brews, beans and kit — simple on top, detailed when you want it.',
+        description: 'Log coffee brews, beans and kit. Simple on top, detailed when you want it.',
         start_url: '.',
         scope: '.',
         display: 'standalone',
@@ -24,8 +27,8 @@ export default defineConfig({
         background_color: '#f6f1ea',
         theme_color: '#3b2a20',
         icons: [
-          { src: 'icon-192.png', sizes: '192x192', type: 'image/png' },
-          { src: 'icon-512.png', sizes: '512x512', type: 'image/png' },
+          { src: 'icon-192.png', sizes: '192x192', type: 'image/png', purpose: 'any' },
+          { src: 'icon-512.png', sizes: '512x512', type: 'image/png', purpose: 'any' },
           { src: 'icon-512-maskable.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
         ],
       },
