@@ -1,0 +1,256 @@
+import { useEffect, useState } from 'react';
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { useLiveQuery } from 'dexie-react-hooks';
+import { db, deleteBrewer, deleteGrinder, saveBrewer, saveGrinder } from '../lib/db';
+import type { Brewer, Grinder, GrindScale, MethodKind } from '../lib/types';
+import { METHODS, METHOD_ORDER, describeStages } from '../lib/profiles';
+import { grindOptionsCount, isValidScale } from '../lib/grind';
+import { Empty, Field, More, NumberInput, Page, Section, Segmented, TextInput, useToast } from '../components/ui';
+import { GrindControl } from '../components/GrindControl';
+import { Icon, MethodIcon } from '../components/Icon';
+
+export const Kit = () => {
+  const brewers = useLiveQuery(() => db.brewers.toArray(), []);
+  const grinders = useLiveQuery(() => db.grinders.toArray(), []);
+  const profiles = useLiveQuery(() => db.profiles.toArray(), []);
+  if (!brewers || !grinders || !profiles) return <Page title="Kit">{null}</Page>;
+  const activeBrewers = brewers.filter((b) => b.isActive).sort((a, b) => METHOD_ORDER.indexOf(a.method) - METHOD_ORDER.indexOf(b.method) || a.name.localeCompare(b.name));
+  const activeGrinders = grinders.filter((g) => g.isActive).sort((a, b) => a.name.localeCompare(b.name));
+
+  return (
+    <Page title="Kit" actions={<Link to="/settings" className="icon-btn" aria-label="Settings"><Icon name="settings" /></Link>}>
+      <Section title="Brewers" action={<Link to="/kit/brewer/new" className="btn soft sm"><Icon name="plus" size={16} /> Add</Link>}>
+        {activeBrewers.length ? (
+          <div className="list">
+            {activeBrewers.map((b) => (
+              <Link key={b.id} to={`/kit/brewer/${b.id}`} className="list-item">
+                <span className="method-icon" style={{ width: 36, height: 36 }}><MethodIcon method={b.method} size={18} /></span>
+                <div style={{ flex: 1, minWidth: 0 }}>
+                  <div className="ellipsis">{b.name}</div>
+                  <div className="small muted">{METHODS[b.method].label}</div>
+                </div>
+                <span className="chev"><Icon name="chev" size={18} /></span>
+              </Link>
+            ))}
+          </div>
+        ) : (
+          <Empty title="No brewers yet"><p className="small">Your espresso machine, V60, Chemex, French press…</p></Empty>
+        )}
+      </Section>
+
+      <Section title="Grinders" action={<Link to="/kit/grinder/new" className="btn soft sm"><Icon name="plus" size={16} /> Add</Link>}>
+        {activeGrinders.length ? (
+          <div className="list">
+            {activeGrinders.map((g) => (
+              <Link key={g.id} to={`/kit/grinder/${g.id}`} className="list-item">
+                <span className="method-icon" style={{ width: 36, height: 36 }}><Icon name="grinder" size={18} /></span>
+                <div style={{ flex: 1, minWidth: 0 }}>
+                  <div className="ellipsis">{g.name}</div>
+                  <div className="small muted num">{g.scale.min}–{g.scale.max} {g.scale.unit}, steps of {g.scale.step}</div>
+                </div>
+                <span className="chev"><Icon name="chev" size={18} /></span>
+              </Link>
+            ))}
+          </div>
+        ) : (
+          <Empty title="No grinders yet"><p className="small">Each grinder keeps its own scale, so settings always make sense.</p></Empty>
+        )}
+      </Section>
+
+      <Section title="Brew profiles" action={<Link to="/kit/profile/new" className="btn soft sm"><Icon name="plus" size={16} /> New</Link>}>
+        <div className="stack">
+          {METHOD_ORDER.map((m) => {
+            const list = profiles.filter((p) => p.method === m).sort((a, b) => Number(a.builtIn) - Number(b.builtIn) || a.name.localeCompare(b.name));
+            if (!list.length) return null;
+            return (
+              <div key={m}>
+                <div className="small strong muted" style={{ margin: '6px 2px' }}>{METHODS[m].label}</div>
+                <div className="list">
+                  {list.map((p) => (
+                    <Link key={p.id} to={`/kit/profile/${p.id}`} className="list-item">
+                      <div style={{ flex: 1, minWidth: 0 }}>
+                        <div className="row" style={{ gap: 6 }}>
+                          <span className="ellipsis">{p.name}</span>
+                          {p.builtIn && <span className="badge">Standard</span>}
+                        </div>
+                        <div className="tiny muted ellipsis">{describeStages(p.stages)}</div>
+                      </div>
+                      <span className="chev"><Icon name="chev" size={18} /></span>
+                    </Link>
+                  ))}
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      </Section>
+
+      {(brewers.some((b) => !b.isActive) || grinders.some((g) => !g.isActive)) && (
+        <Section title="Retired">
+          <div className="list">
+            {brewers.filter((b) => !b.isActive).map((b) => (
+              <Link key={b.id} to={`/kit/brewer/${b.id}`} className="list-item"><span className="muted">{b.name}</span></Link>
+            ))}
+            {grinders.filter((g) => !g.isActive).map((g) => (
+              <Link key={g.id} to={`/kit/grinder/${g.id}`} className="list-item"><span className="muted">{g.name}</span></Link>
+            ))}
+          </div>
+        </Section>
+      )}
+    </Page>
+  );
+};
+
+/** After a quick add from the brew form, go back there with the new id. */
+const returnTo = (ret: string | null, key: string, id: string) =>
+  ret ? `${ret}${ret.includes('?') ? '&' : '?'}${key}=${id}` : null;
+
+export const BrewerForm = () => {
+  const { id } = useParams();
+  const [params] = useSearchParams();
+  const navigate = useNavigate();
+  const toast = useToast();
+  const [existing, setExisting] = useState<Brewer | undefined>();
+  const [name, setName] = useState('');
+  const [method, setMethod] = useState<MethodKind | undefined>((params.get('method') as MethodKind) || undefined);
+  const [productUrl, setProductUrl] = useState('');
+  const [notes, setNotes] = useState('');
+  const [error, setError] = useState('');
+
+  useEffect(() => {
+    if (!id) return;
+    db.brewers.get(id).then((b) => {
+      if (!b) return navigate('/kit', { replace: true });
+      setExisting(b); setName(b.name); setMethod(b.method); setProductUrl(b.productUrl ?? ''); setNotes(b.notes ?? '');
+    });
+  }, [id, navigate]);
+
+  const save = async () => {
+    if (!name.trim()) return setError('Give it a name.');
+    if (!method) return setError('Pick how it brews.');
+    const newId = await saveBrewer({
+      id, name: name.trim(), method, productUrl: productUrl.trim() || undefined, notes: notes.trim() || undefined, isActive: existing?.isActive ?? true,
+    });
+    toast(existing ? 'Brewer updated' : 'Brewer added');
+    navigate(returnTo(params.get('return'), 'brewer', newId) ?? '/kit', { replace: true });
+  };
+
+  const remove = async () => {
+    if (!existing || !confirm(`Remove ${existing.name}?`)) return;
+    const deleted = await deleteBrewer(existing.id);
+    toast(deleted ? 'Brewer deleted' : 'Brewer retired — kept for past brews');
+    navigate('/kit', { replace: true });
+  };
+
+  return (
+    <Page title={existing ? 'Edit brewer' : 'New brewer'} back>
+      <div className="stack" style={{ marginTop: 8, gap: 14 }}>
+        <Field label="Name"><TextInput value={name} onChange={setName} placeholder="e.g. Chemex 6-cup, Flair 58" autoFocus={!existing} /></Field>
+        <Field label="Brew method" hint={method ? METHODS[method].blurb : 'Decides which settings and profile stages you see.'}>
+          <Segmented options={METHOD_ORDER.map((m) => ({ value: m, label: METHODS[m].label }))} value={method} onChange={(v) => v && setMethod(v)} />
+        </Field>
+        <More title="Link & notes" open={!!(existing?.productUrl || existing?.notes)}>
+          <Field label="Product page" hint="Saved now; later the app can read specs from it."><TextInput value={productUrl} onChange={setProductUrl} type="url" inputMode="url" placeholder="https://" /></Field>
+          <Field label="Notes"><textarea className="input" value={notes} onChange={(e) => setNotes(e.target.value)} /></Field>
+        </More>
+        {error && <div className="error-text">{error}</div>}
+        <button className="btn primary big block" onClick={save}>{existing ? 'Save changes' : 'Add brewer'}</button>
+        {existing && (
+          <div className="row">
+            {!existing.isActive && <button className="btn" onClick={() => saveBrewer({ ...existing, isActive: true }).then(() => navigate('/kit'))}>Bring back</button>}
+            {existing.isActive && <button className="btn danger" onClick={remove}><Icon name="trash" size={18} /> Remove</button>}
+          </div>
+        )}
+      </div>
+    </Page>
+  );
+};
+
+const UNITS = ['clicks', 'dial', 'number', 'µm', 'turns'];
+
+export const GrinderForm = () => {
+  const { id } = useParams();
+  const [params] = useSearchParams();
+  const navigate = useNavigate();
+  const toast = useToast();
+  const [existing, setExisting] = useState<Grinder | undefined>();
+  const [name, setName] = useState('');
+  const [scale, setScale] = useState<Partial<GrindScale>>({ min: 0, max: 30, step: 1, unit: 'clicks' });
+  const [preview, setPreview] = useState<number | undefined>();
+  const [productUrl, setProductUrl] = useState('');
+  const [notes, setNotes] = useState('');
+  const [error, setError] = useState('');
+
+  useEffect(() => {
+    if (!id) return;
+    db.grinders.get(id).then((g) => {
+      if (!g) return navigate('/kit', { replace: true });
+      setExisting(g); setName(g.name); setScale(g.scale); setProductUrl(g.productUrl ?? ''); setNotes(g.notes ?? '');
+    });
+  }, [id, navigate]);
+
+  const valid = isValidScale(scale);
+  const save = async () => {
+    if (!name.trim()) return setError('Give it a name.');
+    if (!valid) return setError('Check the scale: max above min, a step above zero, and no more than 2000 positions.');
+    const newId = await saveGrinder({
+      id, name: name.trim(), scale: { ...scale, unit: (scale.unit ?? '').trim() } as GrindScale,
+      productUrl: productUrl.trim() || undefined, notes: notes.trim() || undefined, isActive: existing?.isActive ?? true,
+    });
+    toast(existing ? 'Grinder updated' : 'Grinder added');
+    navigate(returnTo(params.get('return'), 'grinder', newId) ?? '/kit', { replace: true });
+  };
+
+  const remove = async () => {
+    if (!existing || !confirm(`Remove ${existing.name}?`)) return;
+    const deleted = await deleteGrinder(existing.id);
+    toast(deleted ? 'Grinder deleted' : 'Grinder retired — kept for past brews');
+    navigate('/kit', { replace: true });
+  };
+
+  return (
+    <Page title={existing ? 'Edit grinder' : 'New grinder'} back>
+      <div className="stack" style={{ marginTop: 8, gap: 14 }}>
+        <Field label="Name"><TextInput value={name} onChange={setName} placeholder="e.g. Opus 2, Normcore hand grinder" autoFocus={!existing} /></Field>
+
+        <div className="card stack">
+          <div className="strong">Grind scale</div>
+          <div className="hint" style={{ marginTop: -6 }}>
+            Set it to match the grinder's dial. Every brew with this grinder snaps to this scale.
+          </div>
+          <div className="grid-3">
+            <Field label="From"><NumberInput value={scale.min} onChange={(v) => setScale({ ...scale, min: v })} /></Field>
+            <Field label="To"><NumberInput value={scale.max} onChange={(v) => setScale({ ...scale, max: v })} /></Field>
+            <Field label="Step"><NumberInput value={scale.step} onChange={(v) => setScale({ ...scale, step: v })} /></Field>
+          </div>
+          <Field label="Unit">
+            <Segmented options={UNITS.map((u) => ({ value: u, label: u }))} value={UNITS.includes(scale.unit ?? '') ? scale.unit : undefined} onChange={(u) => u && setScale({ ...scale, unit: u })} />
+            <TextInput value={scale.unit ?? ''} onChange={(u) => setScale({ ...scale, unit: u })} placeholder="or type your own" />
+          </Field>
+          {valid ? (
+            <>
+              <div className="divider" />
+              <div className="label">Preview · {grindOptionsCount(scale)} positions</div>
+              <GrindControl scale={scale} value={preview} onChange={setPreview} />
+            </>
+          ) : (
+            <div className="warn-text">Max must be above min and the step above zero.</div>
+          )}
+        </div>
+
+        <More title="Link & notes" open={!!(existing?.productUrl || existing?.notes)}>
+          <Field label="Product page" hint="Saved now; later the app can read specs from it."><TextInput value={productUrl} onChange={setProductUrl} type="url" inputMode="url" placeholder="https://" /></Field>
+          <Field label="Notes"><textarea className="input" value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="e.g. zero point, burr swap date" /></Field>
+        </More>
+        {error && <div className="error-text">{error}</div>}
+        <button className="btn primary big block" onClick={save}>{existing ? 'Save changes' : 'Add grinder'}</button>
+        {existing && (
+          <div className="row">
+            {!existing.isActive && <button className="btn" onClick={() => saveGrinder({ ...existing, isActive: true }).then(() => navigate('/kit'))}>Bring back</button>}
+            {existing.isActive && <button className="btn danger" onClick={remove}><Icon name="trash" size={18} /> Remove</button>}
+          </div>
+        )}
+      </div>
+    </Page>
+  );
+};

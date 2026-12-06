@@ -1,0 +1,74 @@
+import { Link, useNavigate } from 'react-router-dom';
+import { useLiveQuery } from 'dexie-react-hooks';
+import { db, recentBrews } from '../lib/db';
+import { Page, Section } from '../components/ui';
+import { BeanCard, BrewRow, useLookups } from '../components/shared';
+import { Icon } from '../components/Icon';
+
+export const Home = () => {
+  const navigate = useNavigate();
+  const brews = useLiveQuery(() => recentBrews(5), []);
+  const counts = useLiveQuery(async () => ({
+    beans: await db.beans.filter((b) => b.isActive).count(),
+    brewers: await db.brewers.filter((b) => b.isActive).count(),
+    grinders: await db.grinders.filter((g) => g.isActive).count(),
+  }), []);
+  const activeBeans = useLiveQuery(async () => (await db.beans.toArray()).filter((b) => b.isActive).sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)), []);
+  const lookups = useLookups();
+
+  const settings = <Link to="/settings" className="icon-btn" aria-label="Settings"><Icon name="settings" /></Link>;
+  if (!brews || !counts || !activeBeans || !lookups) return <Page title="Brew Log" actions={settings}>{null}</Page>;
+
+  const setupDone = counts.beans > 0 && counts.brewers > 0;
+
+  return (
+    <Page title="Brew Log" actions={settings}>
+      {!setupDone && brews.length === 0 && (
+        <div className="card stack" style={{ marginTop: 8 }}>
+          <div className="strong" style={{ fontSize: '1.1rem' }}>Welcome</div>
+          <div className="small muted">Three quick things and you are ready to log. Everything else is optional.</div>
+          <div className="list">
+            <SetupStep done={counts.beans > 0} to="/beans/new" label="Add the beans you are brewing" />
+            <SetupStep done={counts.brewers > 0} to="/kit/brewer/new" label="Add a brewer (machine, V60, Chemex…)" />
+            <SetupStep done={counts.grinders > 0} to="/kit/grinder/new" label="Add a grinder and its scale" />
+          </div>
+        </div>
+      )}
+
+      <Link to="/brew/new" className="btn primary big block hero-btn" style={{ marginTop: 12 }}>
+        <Icon name="plus" /> New brew
+      </Link>
+
+      {brews.length > 0 && (
+        <Section title="Brew again" action={<Link to="/brews" className="small muted">All brews</Link>}>
+          <div className="list">
+            {brews.map((b) => (
+              <BrewRow key={b.id} brew={b} lookups={lookups} onAgain={() => navigate(`/brew/form?from=${b.id}`)} />
+            ))}
+          </div>
+        </Section>
+      )}
+
+      {activeBeans.length > 0 && (
+        <Section title="On the shelf" action={<Link to="/beans" className="small muted">All beans</Link>}>
+          <div className="stack">
+            {activeBeans.slice(0, 4).map((b) => <BeanCard key={b.id} bean={b} to={`/beans/${b.id}`} />)}
+          </div>
+        </Section>
+      )}
+    </Page>
+  );
+};
+
+const SetupStep = ({ done, to, label }: { done: boolean; to: string; label: string }) => (
+  <Link to={to} className="list-item">
+    <span
+      className="stage-num"
+      style={done ? { background: 'var(--good)', color: 'var(--surface)' } : undefined}
+    >
+      {done ? <Icon name="check" size={14} stroke={3} /> : ''}
+    </span>
+    <span style={{ flex: 1, textDecoration: done ? 'line-through' : undefined, color: done ? 'var(--muted)' : undefined }}>{label}</span>
+    <span className="chev"><Icon name="chev" size={18} /></span>
+  </Link>
+);

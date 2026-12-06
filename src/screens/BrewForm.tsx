@@ -1,0 +1,380 @@
+import { useEffect, useMemo, useState } from 'react';
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { useLiveQuery } from 'dexie-react-hooks';
+import { db, lastBrewFor, recentBrews, saveBrew, saveProfile } from '../lib/db';
+import type { Brew, MethodKind, Stage } from '../lib/types';
+import { BUILT_IN_PROFILES, METHODS, cloneStages, describeStages, waterSoFar } from '../lib/profiles';
+import { formatGrind, snapGrind } from '../lib/grind';
+import { daysOffRoast, formatRatio, nowIso, relativeDay } from '../lib/util';
+import { DurationInput, Field, More, NumberInput, Page, Section, useToast } from '../components/ui';
+import { GrindControl } from '../components/GrindControl';
+import { ProfileGraph } from '../components/ProfileGraph';
+import { StageEditor } from '../components/StageEditor';
+import { brewNumbers } from '../components/shared';
+import { Icon } from '../components/Icon';
+
+interface Draft {
+  method: MethodKind;
+  beanId?: string;
+  brewerId?: string;
+  grinderId?: string;
+  grindSetting?: number;
+  doseG?: number;
+  outG?: number;
+  waterTempC?: number;
+  totalTimeS?: number;
+  stages: Stage[];
+  profileId?: string;
+  profileName?: string;
+  notes: string;
+  brewedAt: string;
+}
+
+const DRAFT_KEY = 'brew-log:brew-draft';
+
+const fromBrew = (b: Brew): Draft => ({
+  method: b.method, beanId: b.beanId, brewerId: b.brewerId, grinderId: b.grinderId, grindSetting: b.grindSetting,
+  doseG: b.doseG, outG: b.outG, waterTempC: b.waterTempC, totalTimeS: b.totalTimeS, stages: cloneStages(b.stages),
+  profileId: b.profileId, profileName: b.profileName, notes: b.notes ?? '', brewedAt: b.brewedAt,
+});
+
+/** Settings carried over by "use last settings" / brew again (not bean, notes or date). */
+const settingsFrom = (b: Brew): Partial<Draft> => ({
+  brewerId: b.brewerId, grinderId: b.grinderId, grindSetting: b.grindSetting, doseG: b.doseG, outG: b.outG,
+  waterTempC: b.waterTempC, totalTimeS: b.totalTimeS, stages: cloneStages(b.stages), profileId: b.profileId, profileName: b.profileName,
+});
+
+const freshDraft = async (method: MethodKind): Promise<Draft> => {
+  const [last] = await recentBrews(1, method);
+  const [anyLast] = await recentBrews(1);
+  const beans = (await db.beans.toArray()).filter((b) => b.isActive).sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+  const brewers = (await db.brewers.where('method').equals(method).toArray()).filter((b) => b.isActive);
+  const grinders = (await db.grinders.toArray()).filter((g) => g.isActive);
+  const profile = BUILT_IN_PROFILES.find((p) => p.method === method)!;
+  const d = METHODS[method].defaults;
+  const pick = <T extends { id: string }>(list: T[], id?: string) => (id && list.some((x) => x.id === id) ? id : list[0]?.id);
+  return {
+    method,
+    beanId: pick(beans, anyLast?.beanId),
+    brewerId: pick(brewers, last?.brewerId),
+    grinderId: pick(grinders, last?.grinderId ?? anyLast?.grinderId),
+    doseG: d.doseG,
+    outG: d.outG,
+    waterTempC: d.waterTempC,
+    stages: cloneStages(profile.stages),
+    profileId: profile.id,
+    profileName: profile.name,
+    notes: '',
+    brewedAt: nowIso(),
+  };
+};
+
+const sameStages = (a: Stage[], b: Stage[]) =>
+  a.length === b.length && a.every((s, i) => s.type === b[i].type && JSON.stringify(s.values) === JSON.stringify(b[i].values));
+
+const ADJUSTED = ' · adjusted';
+
+/** Name stored on the brew: the profile's name, marked if the stages were changed. */
+const profileLabel = (name: string | undefined, modified: boolean) => {
+  if (!name) return undefined;
+  const base = name.endsWith(ADJUSTED) ? name.slice(0, -ADJUSTED.length) : name;
+  return modified ? `${base}${ADJUSTED}` : base;
+};
+
+const toLocalInput = (iso: string) => {
+  const d = new Date(iso);
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+};
+
+export const BrewForm = () => {
+  const { id: editId } = useParams();
+  const [params] = useSearchParams();
+  const navigate = useNavigate();
+  const toast = useToast();
+  const [draft, setDraft] = useState<Draft | null>(null);
+  const [sourceId, setSourceId] = useState<string | undefined>();
+  const [hiddenSuggestion, setHiddenSuggestion] = useState<string | undefined>();
+  const [error, setError] = useState('');
+  const [saving, setSaving] = useState(false);
+
+  // ---- Load the starting point once -------------------------------------
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      let d: Draft | undefined;
+      let src: string | undefined;
+      if (editId) {
+        const b = await db.brews.get(editId);
+        if (!b) return navigate('/brews', { replace: true });
+        d = fromBrew(b);
+        src = b.id;
+      } else if (params.get('resume')) {
+        try {
+          const raw = sessionStorage.getItem(DRAFT_KEY);
+          if (raw) d = JSON.parse(raw) as Draft;
+        } catch { /* fall through to a fresh draft */ }
+      }
+      if (!d && params.get('from')) {
+        const b = await db.brews.get(params.get('from')!);
+        if (b) {
+          d = { ...fromBrew(b), notes: '', brewedAt: nowIso() };
+          src = b.id;
+        }
+      }
+      if (!d) d = await freshDraft((params.get('method') as MethodKind) || 'espresso');
+      for (const key of ['bean', 'brewer', 'grinder'] as const) {
+        const v = params.get(key);
+        if (v) d = { ...d, [`${key}Id`]: v };
+      }
+      if (!cancelled) {
+        setDraft(d);
+        setSourceId(src);
+      }
+    })();
+    return () => { cancelled = true; };
+    // Only on first mount: later URL changes are our own.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // Keep a copy so a quick "add bean/brewer/grinder" detour can come back to it.
+  useEffect(() => {
+    if (draft && !editId) {
+      try { sessionStorage.setItem(DRAFT_KEY, JSON.stringify(draft)); } catch { /* private mode */ }
+    }
+  }, [draft, editId]);
+
+  const method = draft?.method ?? 'espresso';
+  const meta = METHODS[method];
+  const beans = useLiveQuery(() => db.beans.toArray(), []);
+  const brewers = useLiveQuery(() => db.brewers.where('method').equals(method).toArray(), [method]);
+  const grinders = useLiveQuery(() => db.grinders.toArray(), []);
+  const profiles = useLiveQuery(() => db.profiles.where('method').equals(method).toArray(), [method]);
+  const lastForBean = useLiveQuery(
+    async () => (draft?.beanId ? (await lastBrewFor(draft.beanId, method)) ?? null : null),
+    [draft?.beanId, method],
+  );
+
+  const bean = beans?.find((b) => b.id === draft?.beanId);
+  const grinder = grinders?.find((g) => g.id === draft?.grinderId);
+  const baseProfile = profiles?.find((p) => p.id === draft?.profileId);
+  const modified = !!baseProfile && !!draft && !sameStages(baseProfile.stages, draft.stages);
+  const sortedProfiles = useMemo(
+    () => (profiles ?? []).slice().sort((a, b) => Number(a.builtIn) - Number(b.builtIn) || a.name.localeCompare(b.name)),
+    [profiles],
+  );
+
+  if (!draft || !beans || !brewers || !grinders || !profiles) return <Page title="Brew" back>{null}</Page>;
+
+  const set = (patch: Partial<Draft>) => setDraft({ ...draft, ...patch });
+  const activeBeans = beans.filter((b) => b.isActive || b.id === draft.beanId);
+  const activeBrewers = brewers.filter((b) => b.isActive || b.id === draft.brewerId);
+  const activeGrinders = grinders.filter((g) => g.isActive || g.id === draft.grinderId);
+  const resumeUrl = encodeURIComponent('/brew/form?resume=1');
+
+  const suggestion =
+    !editId && lastForBean && lastForBean.id !== sourceId && lastForBean.id !== hiddenSuggestion ? lastForBean : undefined;
+
+  const applyLast = (b: Brew) => {
+    const s = settingsFrom(b);
+    if (s.brewerId && !activeBrewers.some((x) => x.id === s.brewerId)) delete s.brewerId;
+    set(s);
+    setSourceId(b.id);
+  };
+
+  const ratio = formatRatio(draft.doseG, draft.outG);
+  const profileWater = method === 'filter' ? waterSoFar(draft.stages) : 0;
+
+  const saveAsProfile = async () => {
+    const name = prompt('Name this profile', baseProfile && !baseProfile.builtIn ? baseProfile.name : `My ${meta.label.toLowerCase()}`);
+    if (!name?.trim()) return;
+    const id = await saveProfile({ name: name.trim(), method, stages: cloneStages(draft.stages) });
+    set({ profileId: id, profileName: name.trim() });
+    toast('Profile saved');
+  };
+
+  const save = async () => {
+    setError('');
+    if (!draft.beanId) return setError('Pick a bean.');
+    if (!draft.brewerId) return setError('Pick a brewer.');
+    if (!draft.doseG || draft.doseG <= 0) return setError('Add the dose.');
+    if (!draft.outG || draft.outG <= 0) return setError(`Add the ${meta.outLabel.toLowerCase()}.`);
+    setSaving(true);
+    try {
+      const id = await saveBrew({
+        id: editId,
+        method,
+        beanId: draft.beanId,
+        brewerId: draft.brewerId,
+        grinderId: draft.grinderId,
+        grindSetting: draft.grinderId ? draft.grindSetting : undefined,
+        doseG: draft.doseG,
+        outG: draft.outG,
+        waterTempC: meta.defaults.waterTempC === undefined ? undefined : draft.waterTempC,
+        totalTimeS: draft.totalTimeS,
+        stages: draft.stages,
+        profileId: draft.profileId,
+        profileName: profileLabel(draft.profileName, modified),
+        notes: draft.notes.trim() || undefined,
+        brewedAt: draft.brewedAt,
+      });
+      try { sessionStorage.removeItem(DRAFT_KEY); } catch { /* ignore */ }
+      toast(editId ? 'Brew updated' : 'Brew logged');
+      navigate(`/brews/${id}`, { replace: true });
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <Page title={editId ? 'Edit brew' : meta.label} back>
+      {suggestion && (
+        <div className="banner" style={{ marginTop: 6, alignItems: 'flex-start' }}>
+          <Icon name="repeat" size={20} />
+          <div style={{ flex: 1, minWidth: 0 }}>
+            <div className="small strong">Last time with this bean · {relativeDay(suggestion.brewedAt)}</div>
+            <div className="small num ellipsis">{brewNumbers(suggestion, grinders.find((g) => g.id === suggestion.grinderId))}</div>
+            <div className="row" style={{ marginTop: 8 }}>
+              <button className="btn primary sm" onClick={() => applyLast(suggestion)}>Use these settings</button>
+              <button className="btn ghost sm" onClick={() => setHiddenSuggestion(suggestion.id)}>Dismiss</button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ---- What --------------------------------------------------------- */}
+      <div className="stack" style={{ marginTop: 12, gap: 14 }}>
+        <Field
+          label="Bean"
+          hint={bean ? [
+            `${Math.max(0, Math.round(bean.remainingWeightG))}g left`,
+            daysOffRoast(bean.roastDate) !== null ? `${daysOffRoast(bean.roastDate, draft.brewedAt)} days off roast` : null,
+          ].filter(Boolean).join(' · ') : undefined}
+        >
+          {activeBeans.length ? (
+            <select className="input" value={draft.beanId ?? ''} onChange={(e) => { set({ beanId: e.target.value || undefined }); setHiddenSuggestion(undefined); }}>
+              <option value="">Choose a bean…</option>
+              {activeBeans.map((b) => <option key={b.id} value={b.id}>{b.name} — {b.roaster}</option>)}
+            </select>
+          ) : (
+            <Link className="btn soft block" to={`/beans/new?return=${resumeUrl}`}><Icon name="plus" size={18} /> Add a bean</Link>
+          )}
+        </Field>
+
+        <Field label="Brewer">
+          {activeBrewers.length ? (
+            <select className="input" value={draft.brewerId ?? ''} onChange={(e) => set({ brewerId: e.target.value || undefined })}>
+              <option value="">Choose…</option>
+              {activeBrewers.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}
+            </select>
+          ) : (
+            <Link className="btn soft block" to={`/kit/brewer/new?method=${method}&return=${resumeUrl}`}>
+              <Icon name="plus" size={18} /> Add your {meta.label.toLowerCase()} brewer
+            </Link>
+          )}
+        </Field>
+      </div>
+
+      {/* ---- Grind -------------------------------------------------------- */}
+      <Section title="Grind">
+        <div className="card stack">
+          {activeGrinders.length ? (
+            <select className="input" value={draft.grinderId ?? ''} aria-label="Grinder" onChange={(e) => {
+              const g = grinders.find((x) => x.id === e.target.value);
+              set({ grinderId: g?.id, grindSetting: g && draft.grindSetting !== undefined ? snapGrind(g.scale, draft.grindSetting) : undefined });
+            }}>
+              <option value="">No grinder / pre-ground</option>
+              {activeGrinders.map((g) => <option key={g.id} value={g.id}>{g.name}</option>)}
+            </select>
+          ) : (
+            <Link className="btn soft block" to={`/kit/grinder/new?return=${resumeUrl}`}><Icon name="plus" size={18} /> Add a grinder</Link>
+          )}
+          {grinder && <GrindControl scale={grinder.scale} value={draft.grindSetting} onChange={(v) => set({ grindSetting: v })} />}
+        </div>
+      </Section>
+
+      {/* ---- Numbers ------------------------------------------------------ */}
+      <Section title="Recipe" action={ratio ? <span className="ratio-pill">{ratio}</span> : undefined}>
+        <div className="grid-2">
+          <Field label="Dose" hint={bean && draft.doseG && draft.doseG > bean.remainingWeightG ? <span className="warn-text">Only {Math.max(0, Math.round(bean.remainingWeightG))}g left</span> : undefined}>
+            <NumberInput value={draft.doseG} onChange={(v) => set({ doseG: v })} suffix="g" big ariaLabel="Dose in grams" />
+          </Field>
+          <Field label={meta.outLabel}>
+            <NumberInput value={draft.outG} onChange={(v) => set({ outG: v })} suffix="g" big ariaLabel={`${meta.outLabel} in grams`} />
+          </Field>
+        </div>
+        <div className="grid-2" style={{ marginTop: 10 }}>
+          {meta.defaults.waterTempC !== undefined && (
+            <Field label="Water temp"><NumberInput value={draft.waterTempC} onChange={(v) => set({ waterTempC: v })} suffix="°C" /></Field>
+          )}
+          {method !== 'coldbrew' && (
+            <Field label={method === 'espresso' ? 'Shot time' : 'Total time'}>
+              <DurationInput value={draft.totalTimeS} onChange={(v) => set({ totalTimeS: v })} placeholder={method === 'espresso' ? 'e.g. 28' : 'e.g. 3:00'} />
+            </Field>
+          )}
+        </div>
+        {method === 'filter' && draft.outG && profileWater > 0 && Math.abs(profileWater - draft.outG) >= 5 && (
+          <div className="hint" style={{ marginTop: 8 }}>The profile pours to {profileWater}g but the water says {draft.outG}g.</div>
+        )}
+      </Section>
+
+      {/* ---- Profile ------------------------------------------------------ */}
+      <Section title={meta.graph === 'line' ? `${meta.graphLabel} profile` : 'Steps'}>
+        <div className="card stack">
+          <select
+            className="input"
+            aria-label="Profile"
+            value={draft.profileId && profiles.some((p) => p.id === draft.profileId) ? draft.profileId : ''}
+            onChange={(e) => {
+              const p = profiles.find((x) => x.id === e.target.value);
+              if (p) set({ profileId: p.id, profileName: p.name, stages: cloneStages(p.stages) });
+            }}
+          >
+            {!profiles.some((p) => p.id === draft.profileId) && <option value="">{draft.profileName ?? 'Custom'}</option>}
+            {sortedProfiles.map((p) => <option key={p.id} value={p.id}>{p.name}{p.builtIn ? ' (standard)' : ''}</option>)}
+          </select>
+          <ProfileGraph method={method} stages={draft.stages} />
+          <div className="small">{describeStages(draft.stages) || <span className="muted">No stages</span>}</div>
+          {modified && (
+            <div className="row" style={{ flexWrap: 'wrap' }}>
+              <span className="badge accent">Adjusted</span>
+              <span className="spacer" />
+              <button className="btn ghost sm" onClick={() => baseProfile && set({ stages: cloneStages(baseProfile.stages) })}>Reset</button>
+              <button className="btn soft sm" onClick={saveAsProfile}>Save as profile</button>
+            </div>
+          )}
+        </div>
+        <div style={{ marginTop: 10 }}>
+          <More title="Adjust stages">
+            <StageEditor method={method} stages={draft.stages} onChange={(stages) => set({ stages })} />
+          </More>
+        </div>
+      </Section>
+
+      {/* ---- Notes -------------------------------------------------------- */}
+      <Section title="Notes">
+        <div className="stack">
+          <textarea className="input" placeholder="Anything worth remembering — taste comes in the next update" value={draft.notes} onChange={(e) => set({ notes: e.target.value })} />
+          <More title="Date & time" badge={<span className="small muted" style={{ fontWeight: 400 }}>{relativeDay(draft.brewedAt)}</span>}>
+            <input
+              className="input"
+              type="datetime-local"
+              value={toLocalInput(draft.brewedAt)}
+              onChange={(e) => e.target.value && set({ brewedAt: new Date(e.target.value).toISOString() })}
+            />
+          </More>
+        </div>
+      </Section>
+
+      {grinder && draft.grindSetting === undefined && (
+        <div className="hint" style={{ marginTop: 12 }}>No grind setting yet — tap − or + above to set one ({formatGrind(grinder.scale, snapGrind(grinder.scale, (grinder.scale.min + grinder.scale.max) / 2))} is the middle).</div>
+      )}
+      {error && <div className="error-text" style={{ marginTop: 12 }}>{error}</div>}
+      <div className="sticky-save">
+        <button className="btn primary big block" onClick={save} disabled={saving}>
+          <Icon name="check" /> {editId ? 'Save changes' : 'Log brew'}
+        </button>
+      </div>
+    </Page>
+  );
+};

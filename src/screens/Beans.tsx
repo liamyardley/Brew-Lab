@@ -1,0 +1,254 @@
+import { Fragment, useEffect, useState } from 'react';
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { useLiveQuery } from 'dexie-react-hooks';
+import { db, deleteBean, saveBean, setBeanActive } from '../lib/db';
+import type { Bean } from '../lib/types';
+import { daysOffRoast, parseTags, todayLocal } from '../lib/util';
+import { Empty, Field, More, NumberInput, Page, Section, Segmented, TextInput, useToast } from '../components/ui';
+import { BeanCard, BrewRow, useLookups } from '../components/shared';
+import { Icon } from '../components/Icon';
+
+export const PROCESSES = ['Washed', 'Natural', 'Honey', 'Anaerobic', 'Thermal shock', 'Carbonic maceration', 'Wet-hulled', 'Decaf'];
+export const ROAST_LEVELS = ['Light', 'Medium-light', 'Medium', 'Medium-dark', 'Dark'];
+
+export const Beans = () => {
+  const beans = useLiveQuery(() => db.beans.orderBy('createdAt').reverse().toArray(), []);
+  if (!beans) return <Page title="Beans">{null}</Page>;
+  const active = beans.filter((b) => b.isActive);
+  const finished = beans.filter((b) => !b.isActive);
+  return (
+    <Page title="Beans" actions={<Link to="/beans/new" className="icon-btn" aria-label="Add bean"><Icon name="plus" /></Link>}>
+      <Section title="On the shelf">
+        {active.length ? (
+          <div className="stack">{active.map((b) => <BeanCard key={b.id} bean={b} to={`/beans/${b.id}`} />)}</div>
+        ) : (
+          <Empty title="No beans yet">
+            <p>Add the bag you are brewing with. Only the roaster and name are needed.</p>
+            <Link to="/beans/new" className="btn primary">Add a bean</Link>
+          </Empty>
+        )}
+      </Section>
+      {finished.length > 0 && (
+        <Section title="Finished">
+          <div className="list">
+            {finished.map((b) => (
+              <Link key={b.id} to={`/beans/${b.id}`} className="list-item">
+                <div className="grow" style={{ flex: 1, minWidth: 0 }}>
+                  <div className="ellipsis">{b.name}</div>
+                  <div className="small muted ellipsis">{b.roaster}</div>
+                </div>
+                <span className="chev"><Icon name="chev" size={18} /></span>
+              </Link>
+            ))}
+          </div>
+        </Section>
+      )}
+    </Page>
+  );
+};
+
+type Draft = {
+  name: string; roaster: string; roastDate: string; initialWeightG?: number; remainingWeightG?: number;
+  originCountry: string; region: string; altitudeMasl?: number; process: string; varietal: string; roastLevel?: string;
+  roasterNotes: string; productUrl: string; notes: string;
+};
+
+const emptyDraft = (): Draft => ({
+  name: '', roaster: '', roastDate: '', initialWeightG: 250, originCountry: '', region: '', process: '', varietal: '',
+  roasterNotes: '', productUrl: '', notes: '',
+});
+
+const fromBean = (b: Bean): Draft => ({
+  name: b.name, roaster: b.roaster, roastDate: b.roastDate ?? '', initialWeightG: b.initialWeightG, remainingWeightG: b.remainingWeightG,
+  originCountry: b.originCountry ?? '', region: b.region ?? '', altitudeMasl: b.altitudeMasl, process: b.process ?? '',
+  varietal: b.varietal ?? '', roastLevel: b.roastLevel, roasterNotes: b.roasterNotes.join(', '), productUrl: b.productUrl ?? '', notes: b.notes ?? '',
+});
+
+const opt = (s: string) => (s.trim() ? s.trim() : undefined);
+
+export const BeanForm = () => {
+  const { id } = useParams();
+  const [params] = useSearchParams();
+  const navigate = useNavigate();
+  const toast = useToast();
+  const [draft, setDraft] = useState<Draft | null>(id ? null : emptyDraft());
+  const [existing, setExisting] = useState<Bean | undefined>();
+  const [error, setError] = useState('');
+
+  useEffect(() => {
+    if (!id) return;
+    db.beans.get(id).then((b) => {
+      if (b) {
+        setExisting(b);
+        setDraft(fromBean(b));
+      } else navigate('/beans', { replace: true });
+    });
+  }, [id, navigate]);
+
+  if (!draft) return <Page title="Bean" back>{null}</Page>;
+  const set = <K extends keyof Draft>(k: K, v: Draft[K]) => setDraft({ ...draft, [k]: v });
+
+  const save = async () => {
+    if (!draft.name.trim() || !draft.roaster.trim()) return setError('Add a roaster and a name.');
+    if (!draft.initialWeightG || draft.initialWeightG <= 0) return setError('Add the bag weight.');
+    const newId = await saveBean({
+      id,
+      name: draft.name.trim(),
+      roaster: draft.roaster.trim(),
+      roastDate: opt(draft.roastDate),
+      initialWeightG: draft.initialWeightG,
+      remainingWeightG: existing ? draft.remainingWeightG ?? existing.remainingWeightG : undefined,
+      originCountry: opt(draft.originCountry),
+      region: opt(draft.region),
+      altitudeMasl: draft.altitudeMasl,
+      process: opt(draft.process),
+      varietal: opt(draft.varietal),
+      roastLevel: draft.roastLevel,
+      roasterNotes: parseTags(draft.roasterNotes),
+      discoveredNotes: existing?.discoveredNotes ?? [],
+      productUrl: opt(draft.productUrl),
+      notes: opt(draft.notes),
+      isActive: existing?.isActive ?? true,
+    });
+    toast(existing ? 'Bean updated' : 'Bean added');
+    const ret = params.get('return');
+    if (ret) navigate(`${ret}${ret.includes('?') ? '&' : '?'}bean=${newId}`, { replace: true });
+    else navigate(existing ? `/beans/${newId}` : '/beans', { replace: true });
+  };
+
+  return (
+    <Page title={existing ? 'Edit bean' : 'New bean'} back>
+      <div className="stack" style={{ marginTop: 8, gap: 14 }}>
+        <Field label="Roaster"><TextInput value={draft.roaster} onChange={(v) => set('roaster', v)} placeholder="e.g. Square Mile" autoFocus={!existing} /></Field>
+        <Field label="Coffee name"><TextInput value={draft.name} onChange={(v) => set('name', v)} placeholder="e.g. Kochere, Ethiopia" /></Field>
+        <div className="grid-2">
+          <Field label="Roast date"><input className="input" type="date" value={draft.roastDate} max={todayLocal()} onChange={(e) => set('roastDate', e.target.value)} /></Field>
+          <Field label="Bag weight"><NumberInput value={draft.initialWeightG} onChange={(v) => set('initialWeightG', v)} suffix="g" /></Field>
+        </div>
+        {existing && (
+          <Field label="Left in the bag" hint="Brews take their dose off automatically. Correct it here if it drifts.">
+            <NumberInput value={draft.remainingWeightG} onChange={(v) => set('remainingWeightG', v)} suffix="g" />
+          </Field>
+        )}
+        <Field label="Roaster's tasting notes" hint="Separate with commas — these become tap-to-confirm chips later.">
+          <TextInput value={draft.roasterNotes} onChange={(v) => set('roasterNotes', v)} placeholder="Blueberry, milk chocolate, jasmine" />
+        </Field>
+
+        <More title="Origin details" open={!!existing && !!(existing.originCountry || existing.process)}>
+          <div className="grid-2">
+            <Field label="Country"><TextInput value={draft.originCountry} onChange={(v) => set('originCountry', v)} placeholder="Ethiopia" /></Field>
+            <Field label="Region"><TextInput value={draft.region} onChange={(v) => set('region', v)} placeholder="Yirgacheffe" /></Field>
+          </div>
+          <div className="grid-2">
+            <Field label="Altitude"><NumberInput value={draft.altitudeMasl} onChange={(v) => set('altitudeMasl', v)} suffix="masl" decimal={false} /></Field>
+            <Field label="Varietal"><TextInput value={draft.varietal} onChange={(v) => set('varietal', v)} placeholder="Heirloom" /></Field>
+          </div>
+          <Field label="Process">
+            <TextInput value={draft.process} onChange={(v) => set('process', v)} list="processes" placeholder="Washed" />
+            <datalist id="processes">{PROCESSES.map((p) => <option key={p} value={p} />)}</datalist>
+          </Field>
+          <Field label="Roast level">
+            <Segmented options={ROAST_LEVELS.map((r) => ({ value: r, label: r }))} value={draft.roastLevel} onChange={(v) => set('roastLevel', v)} allowNone />
+          </Field>
+        </More>
+
+        <More title="Link & notes" open={!!existing && !!(existing.productUrl || existing.notes)}>
+          <Field label="Product page"><TextInput value={draft.productUrl} onChange={(v) => set('productUrl', v)} type="url" inputMode="url" placeholder="https://" /></Field>
+          <Field label="Notes"><textarea className="input" value={draft.notes} onChange={(e) => set('notes', e.target.value)} /></Field>
+        </More>
+
+        {error && <div className="error-text">{error}</div>}
+        <button className="btn primary big block" onClick={save}>{existing ? 'Save changes' : 'Add bean'}</button>
+      </div>
+    </Page>
+  );
+};
+
+export const BeanDetail = () => {
+  const { id = '' } = useParams();
+  const navigate = useNavigate();
+  const toast = useToast();
+  const bean = useLiveQuery(() => db.beans.get(id), [id]);
+  const brews = useLiveQuery(() => db.brews.where('beanId').equals(id).reverse().sortBy('brewedAt'), [id]);
+  const lookups = useLookups();
+  if (bean === undefined || !lookups) return <Page title="Bean" back="/beans">{null}</Page>;
+  if (!bean) return <Page title="Bean" back="/beans"><Empty title="Bean not found" /></Page>;
+
+  const days = daysOffRoast(bean.roastDate);
+  const details: [string, string | number | undefined][] = [
+    ['Country', bean.originCountry], ['Region', bean.region], ['Altitude', bean.altitudeMasl ? `${bean.altitudeMasl} masl` : undefined],
+    ['Process', bean.process], ['Varietal', bean.varietal], ['Roast', bean.roastLevel], ['Roasted', bean.roastDate],
+  ];
+
+  const remove = async () => {
+    if (!confirm(`Delete ${bean.name}? This cannot be undone.`)) return;
+    if (await deleteBean(bean.id)) {
+      toast('Bean deleted');
+      navigate('/beans', { replace: true });
+    } else toast('This bean has brews logged — mark it finished instead.');
+  };
+
+  return (
+    <Page
+      title={bean.name}
+      back="/beans"
+      actions={<Link to={`/beans/${bean.id}/edit`} className="icon-btn" aria-label="Edit bean"><Icon name="edit" /></Link>}
+    >
+      <div className="muted" style={{ marginTop: -4 }}>{bean.roaster}</div>
+      <div className="card grid-3" style={{ marginTop: 14 }}>
+        <div className="stat"><span className="v">{Math.max(0, Math.round(bean.remainingWeightG))}g</span><span className="k">Left</span></div>
+        <div className="stat"><span className="v">{days ?? '—'}</span><span className="k">Days off roast</span></div>
+        <div className="stat"><span className="v">{brews?.length ?? 0}</span><span className="k">Brews</span></div>
+      </div>
+
+      {bean.isActive && (
+        <Link to={`/brew/new?bean=${bean.id}`} className="btn primary big block" style={{ marginTop: 14 }}>
+          <Icon name="plus" /> Brew with this
+        </Link>
+      )}
+
+      {(bean.roasterNotes.length > 0 || bean.discoveredNotes.length > 0) && (
+        <Section title="Tasting notes">
+          <div className="tags">
+            {bean.roasterNotes.map((n) => <span key={n} className="tag">{n}</span>)}
+            {bean.discoveredNotes.filter((n) => !bean.roasterNotes.includes(n)).map((n) => <span key={n} className="tag" style={{ background: 'var(--accent-soft)' }}>{n}</span>)}
+          </div>
+        </Section>
+      )}
+
+      {details.some(([, v]) => v) && (
+        <Section title="Details">
+          <dl className="card kv">
+            {details.filter(([, v]) => v).map(([k, v]) => (<Fragment key={k}><dt>{k}</dt><dd>{v}</dd></Fragment>))}
+          </dl>
+        </Section>
+      )}
+
+      {(bean.productUrl || bean.notes) && (
+        <Section title="Notes">
+          <div className="card stack">
+            {bean.notes && <div style={{ whiteSpace: 'pre-wrap' }}>{bean.notes}</div>}
+            {bean.productUrl && <a href={bean.productUrl} target="_blank" rel="noreferrer" className="row small"><Icon name="link" size={16} /> Product page</a>}
+          </div>
+        </Section>
+      )}
+
+      <Section title="Brews">
+        {brews && brews.length ? (
+          <div className="list">{brews.map((b) => <BrewRow key={b.id} brew={b} lookups={lookups} />)}</div>
+        ) : (
+          <div className="muted small">No brews with this bean yet.</div>
+        )}
+      </Section>
+
+      <Section>
+        <div className="row" style={{ flexWrap: 'wrap' }}>
+          <button className="btn" onClick={() => setBeanActive(bean.id, !bean.isActive).then(() => toast(bean.isActive ? 'Marked finished' : 'Back on the shelf'))}>
+            {bean.isActive ? 'Mark finished' : 'Put back on the shelf'}
+          </button>
+          {(brews?.length ?? 0) === 0 && <button className="btn danger" onClick={remove}><Icon name="trash" size={18} /> Delete</button>}
+        </div>
+      </Section>
+    </Page>
+  );
+};

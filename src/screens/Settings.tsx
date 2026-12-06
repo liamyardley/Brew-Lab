@@ -1,0 +1,99 @@
+import { useEffect, useRef, useState } from 'react';
+import { useLiveQuery } from 'dexie-react-hooks';
+import { db } from '../lib/db';
+import { BackupError, backupFileName, exportAll, importAll, wipeAll } from '../lib/backup';
+import { Page, Section, useToast } from '../components/ui';
+import { Icon } from '../components/Icon';
+
+export const Settings = () => {
+  const toast = useToast();
+  const fileRef = useRef<HTMLInputElement>(null);
+  const [persisted, setPersisted] = useState<boolean | null>(null);
+  const [busy, setBusy] = useState(false);
+  const counts = useLiveQuery(async () => ({
+    brews: await db.brews.count(),
+    beans: await db.beans.count(),
+  }), []);
+
+  useEffect(() => {
+    navigator.storage?.persisted?.().then(setPersisted).catch(() => setPersisted(null));
+  }, []);
+
+  const doExport = async () => {
+    const doc = await exportAll();
+    const blob = new Blob([JSON.stringify(doc, null, 2)], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = backupFileName();
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    toast('Backup downloaded');
+  };
+
+  const doImport = async (file: File) => {
+    setBusy(true);
+    try {
+      const raw = JSON.parse(await file.text());
+      if (!confirm('Replace everything on this device with this backup? Anything not in the backup will be lost.')) return;
+      const s = await importAll(raw);
+      toast(`Restored ${s.brews} brews, ${s.beans} beans`);
+    } catch (e) {
+      toast(e instanceof BackupError ? e.message : 'Could not read that file.');
+    } finally {
+      setBusy(false);
+      if (fileRef.current) fileRef.current.value = '';
+    }
+  };
+
+  const requestPersist = async () => {
+    const ok = await navigator.storage?.persist?.();
+    setPersisted(!!ok);
+    toast(ok ? 'Storage is now protected' : 'The browser said no — installing the app usually helps');
+  };
+
+  const doWipe = async () => {
+    if (!confirm('Delete every brew, bean, piece of kit and profile on this device? This cannot be undone.')) return;
+    if (!confirm('Really delete everything? Export a backup first if you might want it.')) return;
+    await wipeAll();
+    toast('Everything deleted');
+  };
+
+  return (
+    <Page title="Settings" back>
+      <Section title="Backup">
+        <div className="card stack">
+          <div className="small muted">
+            Your data lives only in this browser{counts ? ` — ${counts.brews} brews and ${counts.beans} beans` : ''}.
+            Export a file now and then; Google Drive backup is coming in a later update.
+          </div>
+          <div className="row" style={{ flexWrap: 'wrap' }}>
+            <button className="btn primary" onClick={doExport}><Icon name="download" size={18} /> Export backup</button>
+            <button className="btn" onClick={() => fileRef.current?.click()} disabled={busy}><Icon name="upload" size={18} /> Import backup</button>
+            <input ref={fileRef} type="file" accept="application/json,.json" hidden onChange={(e) => e.target.files?.[0] && doImport(e.target.files[0])} />
+          </div>
+        </div>
+      </Section>
+
+      <Section title="Storage">
+        <div className="card stack">
+          <div className="row">
+            <div className="grow small">
+              {persisted === true && 'Protected — the browser will not clear this data to free up space.'}
+              {persisted === false && 'Not protected yet. The browser may clear data if the device runs low on space.'}
+              {persisted === null && 'This browser does not report storage protection.'}
+            </div>
+            {persisted === false && <button className="btn sm" onClick={requestPersist}>Protect</button>}
+          </div>
+          <div className="hint">Installing to your home screen (Chrome menu → Add to home screen) makes protection much more likely.</div>
+        </div>
+      </Section>
+
+      <Section title="Danger zone">
+        <button className="btn danger" onClick={doWipe}><Icon name="trash" size={18} /> Delete everything</button>
+      </Section>
+
+      <p className="tiny muted" style={{ marginTop: 28, textAlign: 'center' }}>Brew Log · v{__APP_VERSION__}</p>
+    </Page>
+  );
+};
