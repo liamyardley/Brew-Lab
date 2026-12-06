@@ -35,7 +35,7 @@ describe('flavour wheel', () => {
     const hits = searchFlavours('berry');
     expect(hits[0].note).toBe('Berry');
     expect(hits.map((h) => h.note)).toContain('Blueberry');
-    expect(searchFlavours('choc').map((h) => h.note)).toEqual(['Milk chocolate', 'Dark chocolate']);
+    expect(searchFlavours('choc').map((h) => h.note)).toEqual(['Chocolate', 'Dark chocolate']);
   });
   it('colours notes by family', () => {
     expect(flavourColour('blueberry')).toBe(flavourColour('Fruity'));

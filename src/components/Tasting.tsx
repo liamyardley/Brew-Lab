@@ -1,8 +1,10 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
+import { FlavourWheel } from './FlavourWheel';
 import type { Bean, Tasting } from '../lib/types';
 import { BALANCE, BOTTLENECKS, anchorFor, hasTasting, mergeNotes, type BalanceDef, type BalanceKey } from '../lib/tasting';
 import { Radar } from './Radar';
-import { FLAVOUR_WHEEL, flavourColour, searchFlavours, type FlavourFamily, type FlavourGroup } from '../lib/flavours';
+import { FLAVOUR_WHEEL, flavourColour, searchFlavours } from '../lib/flavours';
 import { roundToStep } from '../lib/util';
 import { Icon } from './Icon';
 import { More } from './ui';
@@ -116,14 +118,35 @@ const Dot = ({ note }: { note: string }) => {
   return c ? <span className="dot" style={{ background: c }} /> : null;
 };
 
-/** "Did you taste?" chips: the bag's notes and past discoveries, plus anything picked today. */
+/**
+ * "Did you taste?" chips: the bag's notes and past discoveries, plus anything
+ * picked today. "+ Other flavours" opens the full flavour wheel as its own
+ * page (?flavours=1), so the phone's back button closes it.
+ */
 export const NoteChips = ({ bean, notes, onChange }: { bean?: Bean; notes: string[]; onChange: (n: string[]) => void }) => {
-  const [picking, setPicking] = useState(false);
+  const [params, setParams] = useSearchParams();
+  const navigate = useNavigate();
+  const location = useLocation();
+  const open = params.get('flavours') === '1';
   const suggested = mergeNotes(bean?.roasterNotes ?? [], bean?.discoveredNotes ?? []);
   const all = mergeNotes(suggested, notes);
   const on = new Set(notes.map((n) => n.toLowerCase()));
   const toggle = (n: string) =>
     onChange(on.has(n.toLowerCase()) ? notes.filter((x) => x.toLowerCase() !== n.toLowerCase()) : [...notes, n]);
+
+  const openWheel = () => {
+    const next = new URLSearchParams(params);
+    next.set('flavours', '1');
+    navigate({ search: next.toString() }, { state: { ...(location.state ?? {}), flavourPage: true } });
+  };
+  const closeWheel = () => {
+    if ((location.state as { flavourPage?: boolean } | null)?.flavourPage) navigate(-1);
+    else {
+      const next = new URLSearchParams(params);
+      next.delete('flavours');
+      setParams(next, { replace: true });
+    }
+  };
 
   return (
     <div className="stack" style={{ gap: 8 }}>
@@ -134,112 +157,118 @@ export const NoteChips = ({ bean, notes, onChange }: { bean?: Bean; notes: strin
             <Dot note={n} />{n}
           </button>
         ))}
-        <button type="button" className="chip add" onClick={() => setPicking(true)}>
-          <Icon name="plus" size={16} /> {all.length ? 'Other' : 'Add a flavour'}
+        <button type="button" className="chip add" onClick={openWheel}>
+          <Icon name="plus" size={16} /> {all.length ? 'Other flavours' : 'Pick from the flavour wheel'}
         </button>
       </div>
-      {picking && <FlavourPicker selected={notes} onChange={onChange} onClose={() => setPicking(false)} />}
+      {open && <FlavourPage selected={notes} onChange={onChange} onClose={closeWheel} beanName={bean?.name} />}
     </div>
   );
 };
 
 /**
- * Three-ring flavour picker. Each ring has an "Add <name>" button, so you can
- * stop at "Fruity", "Berry" or go all the way to "Blueberry". A search box
- * reaches any ring directly, and anything not on the wheel can be added as-is.
+ * Full-screen flavour wheel. Zoom into a family on the wheel, then tap the
+ * family (centre), a group or a specific note — stop at whichever ring you
+ * can name. A list below the wheel does the same with bigger targets, and
+ * search reaches any ring directly or adds something not on the wheel.
  */
-export const FlavourPicker = ({ selected, onChange, onClose }: { selected: string[]; onChange: (n: string[]) => void; onClose: () => void }) => {
-  const [family, setFamily] = useState<FlavourFamily | undefined>();
-  const [group, setGroup] = useState<FlavourGroup | undefined>();
+const FlavourPage = ({ selected, onChange, onClose, beanName }: {
+  selected: string[]; onChange: (n: string[]) => void; onClose: () => void; beanName?: string;
+}) => {
+  const [focusName, setFocusName] = useState<string | undefined>();
   const [query, setQuery] = useState('');
+  const focus = FLAVOUR_WHEEL.find((f) => f.name === focusName);
   const on = new Set(selected.map((n) => n.toLowerCase()));
   const toggle = (n: string) =>
     onChange(on.has(n.toLowerCase()) ? selected.filter((x) => x.toLowerCase() !== n.toLowerCase()) : [...selected, n]);
   const hits = searchFlavours(query);
-  const custom = query.trim() && !hits.some((h) => h.note.toLowerCase() === query.trim().toLowerCase()) ? query.trim().charAt(0).toUpperCase() + query.trim().slice(1) : '';
+  const typed = query.trim() ? query.trim().charAt(0).toUpperCase() + query.trim().slice(1) : '';
+  const custom = typed && !hits.some((h) => h.note.toLowerCase() === typed.toLowerCase()) ? typed : '';
 
-  const back = () => (group ? setGroup(undefined) : setFamily(undefined));
-  const ringName = group?.name ?? family?.name;
+  useEffect(() => {
+    const prev = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    return () => { document.body.style.overflow = prev; };
+  }, []);
 
   return (
-    <div className="sheet-backdrop" onClick={onClose}>
-      <div className="sheet" role="dialog" aria-modal="true" aria-label="Pick flavours" onClick={(e) => e.stopPropagation()}>
-        <div className="sheet-head">
-          {family && !query ? (
-            <button type="button" className="icon-btn" aria-label="Back" onClick={back}><Icon name="back" /></button>
-          ) : <span style={{ width: 8 }} />}
-          <div className="grow strong">
-            {query ? 'Search' : family ? <>{family.name}{group && <span className="muted"> › {group.name}</span>}</> : 'Flavour wheel'}
-          </div>
-          <button type="button" className="btn primary sm" onClick={onClose}>Done</button>
+    <div className="flavour-page" role="dialog" aria-modal="true" aria-label="Flavour wheel">
+      <header className="topbar">
+        <button type="button" className="icon-btn" aria-label="Back" onClick={() => (focus ? setFocusName(undefined) : onClose())}><Icon name="back" /></button>
+        <h1>{focus ? focus.name : 'Flavour wheel'}</h1>
+        <button type="button" className="btn primary sm" style={{ marginRight: 8 }} onClick={onClose}>Done</button>
+      </header>
+      <div className="page stack" style={{ gap: 12 }}>
+        {beanName && !focus && <div className="small muted">What else can you taste in {beanName}? Tap a family to open it.</div>}
+
+        <div className="tags" aria-live="polite">
+          {selected.length === 0 && <span className="small muted">Nothing picked yet.</span>}
+          {selected.map((n) => (
+            <button key={n} type="button" className="chip note on" onClick={() => toggle(n)} aria-label={`Remove ${n}`}>
+              <Dot note={n} />{n}<Icon name="x" size={14} />
+            </button>
+          ))}
         </div>
 
         <input className="input" placeholder="Search flavours, or type your own" value={query} onChange={(e) => setQuery(e.target.value)} />
 
-        {selected.length > 0 && (
-          <div className="tags">
-            {selected.map((n) => (
-              <button key={n} type="button" className="chip note on" onClick={() => toggle(n)} aria-label={`Remove ${n}`}>
-                <Dot note={n} />{n}<Icon name="x" size={14} />
+        {query ? (
+          <div className="list">
+            {hits.map((h) => (
+              <button key={`${h.path}-${h.note}`} type="button" className="list-item" onClick={() => toggle(h.note)}>
+                <span className="dot" style={{ background: h.colour }} />
+                <span style={{ flex: 1 }}>{h.note} <span className="tiny muted">{h.path}</span></span>
+                {on.has(h.note.toLowerCase()) && <Icon name="check" size={18} />}
               </button>
             ))}
+            {custom && (
+              <button type="button" className="list-item" onClick={() => { toggle(custom); setQuery(''); }}>
+                <Icon name="plus" size={18} /><span style={{ flex: 1 }}>Add “{custom}” (not on the wheel)</span>
+              </button>
+            )}
           </div>
+        ) : (
+          <>
+            <FlavourWheel
+              focus={focus}
+              onFocus={(f) => setFocusName(f?.name)}
+              selected={on}
+              onToggle={toggle}
+            />
+            {focus ? (
+              <div className="stack" style={{ gap: 10 }}>
+                <div className="hint" style={{ textAlign: 'center' }}>Tap the centre, a group or a specific note — stop wherever you can name it.</div>
+                <button type="button" className={`chip${on.has(focus.name.toLowerCase()) ? ' on' : ''}`} style={{ alignSelf: 'flex-start' }} onClick={() => toggle(focus.name)}>
+                  {on.has(focus.name.toLowerCase()) && <Icon name="check" size={14} />} Just “{focus.name}”
+                </button>
+                {focus.groups.map((g) => (
+                  <div key={g.name} className="stack" style={{ gap: 6 }}>
+                    <div className="tags">
+                      <button type="button" className={`chip${on.has(g.name.toLowerCase()) ? ' on' : ''}`} onClick={() => toggle(g.name)} style={{ fontWeight: 700 }}>
+                        <span className="dot" style={{ background: focus.colour }} />{g.name}
+                      </button>
+                      {g.notes.map((n) => (
+                        <button key={n} type="button" className={`chip note${on.has(n.toLowerCase()) ? ' on' : ''}`} onClick={() => toggle(n)}>{n}</button>
+                      ))}
+                    </div>
+                  </div>
+                ))}
+                <button type="button" className="btn ghost sm" style={{ alignSelf: 'flex-start' }} onClick={() => setFocusName(undefined)}>
+                  <Icon name="back" size={16} /> All families
+                </button>
+              </div>
+            ) : (
+              <div className="wheel-legend">
+                {FLAVOUR_WHEEL.map((f) => (
+                  <button key={f.name} type="button" className="chip" onClick={() => setFocusName(f.name)}>
+                    <span className="dot" style={{ background: f.colour }} />{f.name}
+                  </button>
+                ))}
+              </div>
+            )}
+            <p className="tiny muted" style={{ textAlign: 'center' }}>Structure follows the SCA / World Coffee Research Coffee Taster’s Flavor Wheel.</p>
+          </>
         )}
-
-        <div className="sheet-body">
-          {query ? (
-            <div className="list">
-              {hits.map((h) => (
-                <button key={`${h.path}-${h.note}`} type="button" className="list-item" onClick={() => toggle(h.note)}>
-                  <span className="dot" style={{ background: h.colour }} />
-                  <span style={{ flex: 1 }}>{h.note} <span className="tiny muted">{h.path}</span></span>
-                  {on.has(h.note.toLowerCase()) && <Icon name="check" size={18} />}
-                </button>
-              ))}
-              {custom && (
-                <button type="button" className="list-item" onClick={() => { toggle(custom); setQuery(''); }}>
-                  <Icon name="plus" size={18} /><span style={{ flex: 1 }}>Add “{custom}”</span>
-                </button>
-              )}
-            </div>
-          ) : (
-            <>
-              {ringName && (
-                <button type="button" className={`btn block ${on.has(ringName.toLowerCase()) ? 'primary' : 'soft'}`} style={{ marginBottom: 12 }} onClick={() => toggle(ringName)}>
-                  {on.has(ringName.toLowerCase()) ? <><Icon name="check" size={18} /> {ringName} added</> : <>Add “{ringName}”</>}
-                </button>
-              )}
-              {!family && (
-                <div className="wheel-grid">
-                  {FLAVOUR_WHEEL.map((f) => (
-                    <button key={f.name} type="button" className="wheel-tile" style={{ ['--tile' as string]: f.colour }} onClick={() => setFamily(f)}>
-                      {f.name}
-                    </button>
-                  ))}
-                </div>
-              )}
-              {family && !group && (
-                <div className="wheel-grid">
-                  {family.groups.map((g) => (
-                    <button key={g.name} type="button" className="wheel-tile" style={{ ['--tile' as string]: family.colour }} onClick={() => setGroup(g)}>
-                      {g.name}
-                      <span className="tiny" style={{ opacity: 0.8 }}>{g.notes.slice(0, 3).join(', ')}…</span>
-                    </button>
-                  ))}
-                </div>
-              )}
-              {group && (
-                <div className="tags">
-                  {group.notes.map((n) => (
-                    <button key={n} type="button" className={`chip note${on.has(n.toLowerCase()) ? ' on' : ''}`} onClick={() => toggle(n)}>
-                      <span className="dot" style={{ background: family!.colour }} />{n}
-                    </button>
-                  ))}
-                </div>
-              )}
-            </>
-          )}
-        </div>
       </div>
     </div>
   );

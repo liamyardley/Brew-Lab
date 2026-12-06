@@ -58,13 +58,19 @@ const freshDraft = async (method: MethodKind): Promise<Draft> => {
   const beans = (await db.beans.toArray()).filter((b) => b.isActive).sort((a, b) => b.createdAt.localeCompare(a.createdAt));
   const brewers = (await db.brewers.where('method').equals(method).toArray()).filter((b) => b.isActive);
   const grinders = (await db.grinders.toArray()).filter((g) => g.isActive);
-  const profile = BUILT_IN_PROFILES.find((p) => p.method === method)!;
   const d = METHODS[method].defaults;
   const pick = <T extends { id: string }>(list: T[], id?: string) => (id && list.some((x) => x.id === id) ? id : list[0]?.id);
+  const brewerId = pick(brewers, last?.brewerId);
+  // Start from the profile named like the brewer ("Chemex" for a Chemex), else the method's standard one.
+  const words = (brewers.find((b) => b.id === brewerId)?.name ?? '').toLowerCase().split(/[^a-z0-9]+/).filter((w) => w.length > 2);
+  const own = (await db.profiles.where('method').equals(method).toArray()).sort((a, b) => Number(a.builtIn) - Number(b.builtIn));
+  const profile =
+    own.find((p) => words.some((w) => p.name.toLowerCase().includes(w))) ??
+    BUILT_IN_PROFILES.find((p) => p.method === method)!;
   return {
     method,
     beanId: pick(beans, anyLast?.beanId),
-    brewerId: pick(brewers, last?.brewerId),
+    brewerId,
     grinderId: pick(grinders, last?.grinderId ?? anyLast?.grinderId),
     doseG: d.doseG,
     outG: d.outG,

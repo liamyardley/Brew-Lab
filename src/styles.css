@@ -336,3 +336,19 @@ details.sub-more[open] > summary { color: var(--muted); }
 .grind-track input[type='range'] { position: relative; width: 100%; }
 .chip.guide-chip { min-height: 30px; padding: 0 10px; font-size: 0.8rem; }
 .chip.guide-chip.inside { border-color: var(--good); color: var(--good); }
+
+/* ---- Flavour wheel page -------------------------------------------------- */
+.flavour-page { position: fixed; inset: 0; z-index: 40; background: var(--bg); overflow-y: auto; overscroll-behavior: contain; }
+.flavour-page .page { max-width: 600px; margin: 0 auto; padding-bottom: calc(24px + env(safe-area-inset-bottom)); }
+.flavour-page .topbar { max-width: 600px; margin: 0 auto; }
+.wheel { display: block; width: 100%; max-width: 440px; margin: 0 auto; user-select: none; -webkit-user-select: none; }
+.wheel-seg { stroke: var(--bg); stroke-width: 1.5; }
+.wheel-family, .wheel .tappable { cursor: pointer; }
+.wheel-family:hover .wheel-seg, .wheel .tappable:hover .wheel-seg, .wheel .wheel-seg.tappable:hover { filter: brightness(0.95); }
+.wheel-label { fill: var(--text); pointer-events: none; font-family: var(--font); }
+.wheel-label.on { fill: #fff; }
+.wheel-hub { fill: var(--surface); stroke: var(--bg); stroke-width: 2; }
+.wheel-hub-text { fill: var(--muted); font-size: 11px; font-family: var(--font); pointer-events: none; }
+.wheel-hub-name { fill: var(--text); font-size: 13px; font-weight: 700; font-family: var(--font); pointer-events: none; }
+.wheel-hub-name.on { fill: #fff; }
+.wheel-legend { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; }
