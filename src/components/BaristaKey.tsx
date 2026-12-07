@@ -1,8 +1,31 @@
 import { useState } from 'react';
-import { checkKey, clearKey, getKey, looksLikeKey, maskKey, setKey, type KeyInfo } from '../lib/barista';
+import {
+  JOB_LABELS, checkKey, clearKey, getKey, looksLikeKey, maskKey, monthKey, previousMonth, setKey, spendFor, type AiJob, type KeyInfo,
+} from '../lib/barista';
 import { Icon } from './Icon';
 
 const money = (n?: number | null) => (typeof n === 'number' ? `$${n.toFixed(2)}` : '—');
+/** Small amounts need more places: $0.004, not $0.00. */
+const cents = (n: number) => (n === 0 ? '$0' : n < 0.1 ? `$${n.toFixed(3)}` : `$${n.toFixed(2)}`);
+
+/** What bArIsta has cost on this device, this month and last. */
+const SpendLine = () => {
+  const now = spendFor(monthKey());
+  const last = spendFor(previousMonth());
+  if (!now.count && !last.count) return null;
+  const jobs = (Object.entries(now.jobs) as [AiJob, { cost: number; count: number }][])
+    .filter(([, t]) => t.count)
+    .sort((a, b) => b[1].cost - a[1].cost)
+    .map(([j, t]) => `${JOB_LABELS[j]} ${cents(t.cost)} (${t.count})`);
+  return (
+    <div className="hint">
+      <span className="strong">This month: {cents(now.cost)}</span> across {now.count} answer{now.count === 1 ? '' : 's'}
+      {jobs.length > 0 && <>: {jobs.join(', ')}</>}.
+      {last.count > 0 && <> Last month: {cents(last.cost)}.</>}
+      <span className="muted"> Counted on this phone only; OpenRouter’s own figure is the final word.</span>
+    </div>
+  );
+};
 
 /** Settings → bArIsta: paste your OpenRouter key; it stays on this device. */
 export const BaristaKeyCard = () => {
@@ -84,6 +107,7 @@ export const BaristaKeyCard = () => {
           </button>
         </div>
       )}
+      <SpendLine />
       {error && <div className="error-text small">{error}</div>}
     </div>
   );

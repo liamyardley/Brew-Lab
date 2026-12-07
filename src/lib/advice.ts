@@ -157,7 +157,7 @@ Answer with JSON only:
 
 export const startingRecipe = async (key: string, c: AdviceInput, allGrinders: Grinder[], fetcher?: typeof fetch): Promise<StartingRecipe> => {
   const r = await askAi({
-    key, system: PERSONA, schema: RECIPE_SCHEMA, think: true, maxTokens: 3000,
+    key, system: PERSONA, schema: RECIPE_SCHEMA, think: true, maxTokens: 3000, job: 'recipe',
     user: `${buildContext(c, allGrinders)}\n\n${RECIPE_TASK}`,
   }, fetcher);
   const raw = parseJson<Record<string, unknown>>(r.text);
@@ -201,7 +201,7 @@ Answer with JSON only:
 export const dialIn = async (key: string, brew: Brew, c: AdviceInput, allGrinders: Grinder[], fetcher?: typeof fetch): Promise<BaristaAdvice> => {
   const others = { ...c, brews: c.brews.filter((b) => b.id !== brew.id) };
   const r = await askAi({
-    key, system: PERSONA, schema: ADVICE_SCHEMA, think: true, maxTokens: 3000,
+    key, system: PERSONA, schema: ADVICE_SCHEMA, think: true, maxTokens: 3000, job: 'dialin',
     user: `${buildContext(others, allGrinders)}\nTHIS BREW: ${describeBrew(brew, allGrinders)}\n\n${DIAL_IN_TASK}`,
   }, fetcher);
   const raw = parseJson<{ change?: unknown; why?: unknown; expect?: unknown; alsoCheck?: unknown; next?: Record<string, unknown> }>(r.text);

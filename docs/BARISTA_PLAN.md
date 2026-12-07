@@ -181,6 +181,10 @@ Two steps, in `src/lib/scan.ts`:
    website's details are only used if the page it cites is one the search
    returned, which stops made-up pages. The page link is saved to the bean.
 
+To save money, a photo scan only searches if the bag (or what you've
+typed) leaves out the country, region, process, varietal or altitude;
+the search is most of a scan's cost. **Look it up** always searches.
+
 Bag details win; the website only fills blanks; nothing you've typed is
 overwritten, and Undo puts the form back. **🔎 Look it up** runs step 2 on
 its own from the typed roaster and name. Every request asks for providers
@@ -216,6 +220,17 @@ exclude: true }`) and strict JSON.
   brew with those settings (`/brew/form?from=…&dose=…&out=…&grind=…&temp=…`).
   **Ask again** replaces it.
 - Numbers outside sane ranges per method are dropped rather than used.
+
+### Built: what it has cost (December 2026)
+
+Every answer's cost (OpenRouter's `usage.cost`) is added to a monthly tally
+on the device, by job: bag scans, website look-ups, starting recipes and
+dial-in help. Settings → bArIsta shows this month (with the breakdown) and
+last month. The key's credit limit on OpenRouter stays the hard stop.
+
+First real costs (December 2026): starting recipes $0.0003 (espresso,
+with history) and $0.0008 (Chemex, new bean). Estimate for a heavy month
+(5 cups a day, advice on every cup, 2 bags a week): about $0.25–0.35.
 
 ## 5. Build order
 

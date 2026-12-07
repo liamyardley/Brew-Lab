@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { AiError, askAi, cleanFacts, lookUpBean, mergeIntoDraft, parseJson, readLabel, type BeanDraftLike } from './scan';
+import { AiError, askAi, cleanFacts, lookUpBean, mergeIntoDraft, parseJson, readLabel, stillMissing, type BeanDraftLike } from './scan';
 import { MODEL } from './barista';
 
 const KEY = 'sk-or-v1-test';
@@ -89,6 +89,17 @@ describe('looking it up on the roaster’s site', () => {
   it('accepts "not found"', async () => {
     const { f } = fake([{ content: '{"found": false, "sourceUrl": null}' }]);
     expect((await lookUpBean(KEY, { roaster: 'X', name: 'Y' }, f)).found).toBe(false);
+  });
+});
+
+describe('skipping the web search', () => {
+  const blank = { originCountry: '', region: '', process: '', varietal: '', altitudeMasl: undefined };
+  it('searches only for what neither the bag nor you have given', () => {
+    const full = { originCountry: 'Kenya', region: 'Nyeri', process: 'Washed', varietal: 'SL28', altitudeMasl: 1800 };
+    expect(stillMissing(blank, full)).toEqual([]);
+    expect(stillMissing(blank, { ...full, varietal: undefined, altitudeMasl: undefined })).toEqual(['varietal', 'altitudeMasl']);
+    // Typed in yourself counts as known.
+    expect(stillMissing({ ...blank, varietal: 'SL28', altitudeMasl: 1800 }, { ...full, varietal: undefined, altitudeMasl: undefined })).toEqual([]);
   });
 });
 

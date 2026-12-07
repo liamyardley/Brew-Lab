@@ -3,7 +3,7 @@
 // wins; the website only fills what the bag doesn't say, and only if the page
 // it cites really came back from the search. See docs/BARISTA_PLAN.md.
 
-import { MODEL, OPENROUTER } from './barista';
+import { MODEL, OPENROUTER, recordSpend, type AiJob } from './barista';
 import { normaliseCountry } from './origins';
 
 // ---- Talking to OpenRouter ----------------------------------------------------
@@ -29,6 +29,8 @@ export interface AiRequest {
   web?: boolean;
   /** Let the model think before answering (the thinking isn't sent back). */
   think?: boolean;
+  /** Which job this is, for the monthly spend tally in Settings. */
+  job?: AiJob;
   maxTokens?: number;
 }
 
@@ -86,6 +88,7 @@ export const askAi = async (req: AiRequest, fetcher: typeof fetch = fetch): Prom
     usage?: { cost?: number };
   };
   const msg = j.choices?.[0]?.message;
+  recordSpend(req.job ?? 'other', j.usage?.cost);
   return {
     text: msg?.content ?? '',
     citations: (msg?.annotations ?? []).filter((a) => a.type === 'url_citation' && a.url_citation?.url).map((a) => ({ url: a.url_citation!.url, title: a.url_citation!.title })),
@@ -206,7 +209,7 @@ export const cleanFacts = (r: Raw, opts: { allowDate: boolean; allowWeight: bool
 /** Read the label from a photo (a data: URL). */
 export const readLabel = async (key: string, photo: string, fetcher?: typeof fetch) => {
   const r = await askAi({
-    key, system: LABEL_PROMPT, schema: LABEL_SCHEMA, maxTokens: 700,
+    key, system: LABEL_PROMPT, schema: LABEL_SCHEMA, maxTokens: 700, job: 'scan',
     user: [{ type: 'text', text: 'Here is the bag.' }, { type: 'image_url', image_url: { url: photo } }],
   }, fetcher);
   return { facts: cleanFacts(parseJson<Raw>(r.text), { allowDate: true, allowWeight: true }), cost: r.cost };
@@ -220,7 +223,7 @@ const host = (u: string) => { try { return new URL(u).hostname.replace(/^www\./,
  */
 export const lookUpBean = async (key: string, q: { roaster: string; name: string; originCountry?: string }, fetcher?: typeof fetch) => {
   const r = await askAi({
-    key, system: PAGE_PROMPT, schema: PAGE_SCHEMA, web: true, maxTokens: 900,
+    key, system: PAGE_PROMPT, schema: PAGE_SCHEMA, web: true, maxTokens: 900, job: 'lookup',
     user: `${q.roaster} ${q.name}${q.originCountry ? ` ${q.originCountry}` : ''} coffee`,
   }, fetcher);
   const raw = parseJson<Raw>(r.text);
@@ -235,6 +238,17 @@ export const lookUpBean = async (key: string, q: { roaster: string; name: string
     cost: r.cost,
   };
 };
+
+/** The details worth a web search for; if the bag (or you) gave them all, the search is skipped. */
+export const SEARCH_FOR = ['originCountry', 'region', 'process', 'varietal', 'altitudeMasl'] as const;
+
+/** What's still unknown after reading the bag, counting anything already typed in. */
+export const stillMissing = (draft: Pick<BeanDraftLike, (typeof SEARCH_FOR)[number]>, bag: BeanFacts) =>
+  SEARCH_FOR.filter((k) => {
+    const typed = draft[k];
+    const has = typeof typed === 'string' ? !!typed.trim() : typed !== undefined;
+    return !has && bag[k] === undefined;
+  });
 
 // ---- Putting it into the form ---------------------------------------------------
 

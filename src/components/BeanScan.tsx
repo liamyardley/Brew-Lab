@@ -1,7 +1,7 @@
 import { useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { getKey } from '../lib/barista';
-import { AiError, lookUpBean, mergeIntoDraft, preparePhoto, readLabel, type BeanDraftLike, type BeanFacts, type Source } from '../lib/scan';
+import { AiError, lookUpBean, mergeIntoDraft, preparePhoto, readLabel, stillMissing, type BeanDraftLike, type BeanFacts, type Source } from '../lib/scan';
 
 const LABELS: Record<string, string> = {
   roaster: 'roaster', name: 'name', roastDate: 'roast date', initialWeightG: 'bag weight', originCountry: 'country', region: 'region',
@@ -19,7 +19,7 @@ export const BeanScan = <D extends BeanDraftLike>({ draft, setDraft, isNew, onFi
   const fileRef = useRef<HTMLInputElement>(null);
   const [status, setStatus] = useState<string | null>(null);
   const [error, setError] = useState('');
-  const [done, setDone] = useState<{ before: D; bag: string[]; web: string[]; site?: string; url?: string; cost: number; missed?: boolean } | null>(null);
+  const [done, setDone] = useState<{ before: D; bag: string[]; web: string[]; site?: string; url?: string; cost: number; missed?: boolean; skipped?: boolean } | null>(null);
   const key = getKey();
 
   if (!key) {
@@ -30,11 +30,11 @@ export const BeanScan = <D extends BeanDraftLike>({ draft, setDraft, isNew, onFi
     );
   }
 
-  const finish = (before: D, bag: BeanFacts, web: BeanFacts, cost: number, site?: string, url?: string, missed?: boolean) => {
+  const finish = (before: D, bag: BeanFacts, web: BeanFacts, cost: number, site?: string, url?: string, missed?: boolean, skipped?: boolean) => {
     const { patch, from } = mergeIntoDraft(before, bag, web, { isNew, sourceUrl: url });
     const pick = (s: Source) => Object.entries(from).filter(([, v]) => v === s).map(([k]) => LABELS[k] ?? k);
     setDraft({ ...before, ...patch });
-    setDone({ before, bag: pick('bag'), web: pick('web'), site, url, cost, missed });
+    setDone({ before, bag: pick('bag'), web: pick('web'), site, url, cost, missed, skipped });
     if (Object.keys(patch).length) onFilled?.();
   };
 
@@ -56,6 +56,12 @@ export const BeanScan = <D extends BeanDraftLike>({ draft, setDraft, isNew, onFi
       if (!roaster || !name) {
         finish(before, bag, {}, cost);
         if (!photo) setError('Add the roaster and coffee name first, so bArIsta knows what to look for.');
+        return;
+      }
+      // A well-labelled bag needs no search (the search is most of a scan's cost).
+      // "Look it up" always searches.
+      if (photo && stillMissing(before, bag).length === 0) {
+        finish(before, bag, {}, cost, undefined, undefined, false, true);
         return;
       }
       setStatus(`Looking for it on ${roaster}’s website…`);
@@ -100,6 +106,7 @@ export const BeanScan = <D extends BeanDraftLike>({ draft, setDraft, isNew, onFi
             <>Nothing new to add.</>
           )}
           {done.missed && <span className="muted"> Couldn’t find this coffee on the roaster’s site.</span>}
+          {done.skipped && <span className="muted"> The bag had all the details, so no web search was needed (tap “Look it up” if you want one).</span>}
           {done.cost > 0 && <span className="muted num"> · cost ${done.cost.toFixed(3)}</span>}
           {filled > 0 && (
             <button type="button" className="btn ghost sm" style={{ marginLeft: 4 }} onClick={() => { setDraft(done.before); setDone(null); }}>Undo</button>

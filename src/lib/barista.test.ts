@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import { checkKey, clearKey, getKey, looksLikeKey, maskKey, setKey } from './barista';
+import { checkKey, clearKey, getKey, looksLikeKey, maskKey, monthKey, previousMonth, recordSpend, setKey, spendFor } from './barista';
+import { readLabel } from './scan';
 import { BrewDB, saveBean, useDatabase } from './db';
 import { exportAll } from './backup';
 
@@ -13,6 +14,33 @@ const store = new Map<string, string>();
 
 const FAKE = 'sk-or-v1-0123456789abcdef0123456789abcdef';
 const reply = (status: number, body: unknown) => (async () => new Response(JSON.stringify(body), { status })) as unknown as typeof fetch;
+
+describe('what bArIsta costs', () => {
+  beforeEach(() => store.clear());
+
+  it('adds up each answer by month and by job', () => {
+    const dec = new Date(2026, 11, 8);
+    recordSpend('recipe', 0.0003, dec);
+    recordSpend('recipe', 0.0008, dec);
+    recordSpend('scan', 0.0091, dec);
+    recordSpend('dialin', undefined, dec); // cost not reported: counted, not priced
+    recordSpend('scan', 0.01, new Date(2026, 10, 30));
+    const m = spendFor('2026-12');
+    expect(m.count).toBe(4);
+    expect(m.cost).toBeCloseTo(0.0102, 6);
+    expect(m.jobs.recipe).toEqual({ cost: expect.closeTo(0.0011, 6), count: 2 });
+    expect(m.jobs.dialin).toEqual({ cost: 0, count: 1 });
+    expect(spendFor('2026-11').cost).toBe(0.01);
+    expect(previousMonth(dec)).toBe('2026-11');
+    expect(previousMonth(new Date(2027, 0, 5))).toBe('2026-12');
+  });
+
+  it('is recorded automatically for every answer, under the right job', async () => {
+    const f = (async () => new Response(JSON.stringify({ choices: [{ message: { content: '{"name":"X"}' } }], usage: { cost: 0.0042 } }), { status: 200 })) as unknown as typeof fetch;
+    await readLabel(FAKE, 'data:image/jpeg;base64,AAAA', f);
+    expect(spendFor(monthKey()).jobs.scan).toEqual({ cost: 0.0042, count: 1 });
+  });
+});
 
 describe('the OpenRouter key', () => {
   beforeEach(() => store.clear());
