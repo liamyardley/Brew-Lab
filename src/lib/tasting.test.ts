@@ -12,8 +12,8 @@ describe('tasting helpers', () => {
   });
   it('names balance positions by their food anchors', () => {
     const acidity = BALANCE.find((b) => b.key === 'acidity')!;
-    expect(anchorFor(acidity, 3)).toBe('Juicy mandarin');
-    expect(anchorFor(acidity, 3.5)).toBe('Juicy mandarin → Crisp green apple');
+    expect(anchorFor(acidity, 3)).toBe('Orange');
+    expect(anchorFor(acidity, 3.5)).toBe('Orange → Green apple');
   });
   it('merges notes case-insensitively', () => {
     expect(mergeNotes(['Blueberry'], ['blueberry', 'Jasmine'])).toEqual(['Blueberry', 'Jasmine']);

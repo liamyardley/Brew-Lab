@@ -89,7 +89,7 @@ export const BalanceSlider = ({ def, value, onChange }: { def: BalanceDef; value
   return (
     <div className={`slider-field balance${value === undefined ? ' unset' : ''}`}>
       <div className="slider-top">
-        <span className="label">{def.label}</span>
+        <span className="label">{def.label} <span className="tiny muted" style={{ fontWeight: 400 }}>{def.short}</span></span>
         {value === undefined ? (
           <span className="small muted">Not set</span>
         ) : (
@@ -287,10 +287,7 @@ export const TastingEditor = ({ tasting, onChange, bean, openDetail, compare, hi
   compare?: Partial<Record<BalanceKey, number>>;
 }) => {
   const set = (patch: Partial<Tasting>) => onChange({ ...tasting, ...patch });
-  const [lastAxis, setLastAxis] = useState<BalanceKey | undefined>();
   const balanceSet = BALANCE.filter((b) => tasting[b.key] !== undefined).length;
-  const last = BALANCE.find((b) => b.key === lastAxis);
-  const lastVal = last ? tasting[last.key] : undefined;
   return (
     <div className="stack" style={{ gap: 14 }}>
       <BeanRating value={tasting.stars} onChange={(stars) => set({ stars })} />
@@ -300,23 +297,16 @@ export const TastingEditor = ({ tasting, onChange, bean, openDetail, compare, hi
         open={openDetail && balanceSet > 0}
         badge={<span className="small muted" style={{ fontWeight: 400 }}>{balanceSet ? `${balanceSet} of ${BALANCE.length} set` : 'optional'}</span>}
       >
-        <Radar
-          values={tasting}
-          compare={compare}
-          onChange={(key, v) => { setLastAxis(key); set({ [key]: v }); }}
-        />
-        <div className="small" style={{ textAlign: 'center', minHeight: '1.4em' }}>
-          {last && lastVal !== undefined
-            ? <><span className="strong">{last.short} {lastVal.toFixed(1)}</span> · <span className="muted">like {anchorFor(last, lastVal).toLowerCase()}</span></>
-            : <span className="muted">Tap or drag along an axis — or use the food comparisons below.</span>}
+        {/* Answer the food comparisons; the radar below draws itself from them. */}
+        <div className="stack" style={{ gap: 12 }}>
+          {BALANCE.map((b) => <BalanceSlider key={b.key} def={b} value={tasting[b.key]} onChange={(v) => set({ [b.key]: v })} />)}
         </div>
-        {compare && <div className="tiny muted" style={{ textAlign: 'center', marginTop: -6 }}>Dashed line: this bean’s average</div>}
-        <details className="sub-more">
-          <summary>Compare with foods</summary>
-          <div className="stack" style={{ gap: 12, marginTop: 10 }}>
-            {BALANCE.map((b) => <BalanceSlider key={b.key} def={b} value={tasting[b.key]} onChange={(v) => { setLastAxis(b.key); set({ [b.key]: v }); }} />)}
-          </div>
-        </details>
+        <div className="label" style={{ marginTop: 6 }}>Your cup’s shape</div>
+        <Radar values={tasting} compare={compare} />
+        <div className="tiny muted" style={{ textAlign: 'center', marginTop: -6 }}>
+          {balanceSet ? 'Drawn from your answers above.' : 'Answer the questions above to draw it.'}
+          {compare && ' Dashed line: this bean’s average.'}
+        </div>
       </More>
       <div className="stack" style={{ gap: 6 }}>
         <div className="label">Did you taste…</div>

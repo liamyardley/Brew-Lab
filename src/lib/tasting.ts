@@ -33,16 +33,16 @@ export interface BalanceDef {
 
 /** In radar order, clockwise from the top. */
 export const BALANCE: BalanceDef[] = [
-  { key: 'aroma', label: 'Aroma', short: 'Aroma', anchors: ['Glass of water', 'Weak black tea', 'Warm toast', 'Fresh orange peel', 'Freshly ground beans'] },
-  { key: 'acidity', label: 'Acidity / brightness', short: 'Acidity', anchors: ['Creamy milk', 'Ripe banana', 'Juicy mandarin', 'Crisp green apple', 'Fresh lemon juice'] },
-  { key: 'sweetness', label: 'Sweetness', short: 'Sweetness', anchors: ['Rice cake', 'Raw carrot', 'Ripe pear', 'Medjool date', 'Honey'] },
-  { key: 'body', label: 'Body / mouthfeel', short: 'Body', anchors: ['Herbal tea', 'Semi-skimmed milk', 'Whole milk', 'Melted ice cream', 'Heavy syrup'] },
-  { key: 'bitterness', label: 'Bitterness / roast', short: 'Bitterness', anchors: ['Sweet caramel', 'Milk chocolate', '70% dark chocolate', 'Strong black tea', 'Burnt toast'] },
+  { key: 'aroma', label: 'How strong is the smell?', short: 'Aroma', anchors: ['Water', 'Weak tea', 'Toast', 'Fresh bread', 'Opening a coffee bag'] },
+  { key: 'acidity', label: 'How sharp or tangy?', short: 'Acidity', anchors: ['Milk', 'Banana', 'Orange', 'Green apple', 'Lemon'] },
+  { key: 'sweetness', label: 'How sweet?', short: 'Sweetness', anchors: ['Cucumber', 'Carrot', 'Apple', 'Jam', 'Honey'] },
+  { key: 'body', label: 'How thick in the mouth?', short: 'Body', anchors: ['Water', 'Skimmed milk', 'Whole milk', 'Single cream', 'Double cream'] },
+  { key: 'bitterness', label: 'How bitter?', short: 'Bitterness', anchors: ['Caramel', 'Milk chocolate', 'Dark chocolate', 'Grapefruit', 'Burnt toast'] },
 ];
 
 export const hasBalance = (t?: Tasting): boolean => !!t && BALANCE.some((b) => t[b.key] !== undefined);
 
-/** "Juicy mandarin" for 3, "Juicy mandarin → Crisp green apple" for 3.5. */
+/** "Orange" for 3, "Orange → Green apple" for 3.5. */
 export const anchorFor = (def: BalanceDef, v: number): string => {
   const lo = Math.floor(v);
   if (v === lo) return def.anchors[lo - 1];
