@@ -11,6 +11,7 @@ import { Empty, Field, More, NumberInput, Page, Section, Segmented, TextInput, u
 import { BeanCard, BrewRow, CafeRow, useLookups } from '../components/shared';
 import { Icon } from '../components/Icon';
 import { COFFEE_COUNTRIES, findCountry } from '../lib/origins';
+import { BeanScan } from '../components/BeanScan';
 
 /** Suggestions for an origin input with list="coffee-countries". Typing anything else still works. */
 export const CountryOptions = () => (
@@ -103,6 +104,8 @@ export const BeanForm = () => {
   const [draft, setDraft] = useState<Draft | null>(id ? null : emptyDraft());
   const [existing, setExisting] = useState<Bean | undefined>();
   const [error, setError] = useState('');
+  // Bumped when bArIsta fills fields, to open "Origin details" so they're seen.
+  const [openOrigin, setOpenOrigin] = useState(0);
 
   useEffect(() => {
     if (!id) return;
@@ -149,6 +152,7 @@ export const BeanForm = () => {
   return (
     <Page title={existing ? 'Edit bean' : 'New bean'} back>
       <div className="stack" style={{ marginTop: 8, gap: 14 }}>
+        <BeanScan draft={draft} setDraft={setDraft} isNew={!existing} onFilled={() => setOpenOrigin((n) => n + 1)} />
         <Field label="Roaster"><TextInput value={draft.roaster} onChange={(v) => set('roaster', v)} placeholder="e.g. Square Mile" autoFocus={!existing} /></Field>
         <Field label="Coffee name"><TextInput value={draft.name} onChange={(v) => set('name', v)} placeholder="e.g. Kochere, Ethiopia" /></Field>
         <div className="grid-2">
@@ -164,7 +168,7 @@ export const BeanForm = () => {
           <TextInput value={draft.roasterNotes} onChange={(v) => set('roasterNotes', v)} placeholder="Blueberry, milk chocolate, jasmine" />
         </Field>
 
-        <More title="Origin details" open={!!existing && !!(existing.originCountry || existing.process)}>
+        <More key={`origin-${openOrigin}`} title="Origin details" open={openOrigin > 0 || (!!existing && !!(existing.originCountry || existing.process))}>
           <div className="grid-2">
             <Field label="Country">
               <TextInput value={draft.originCountry} onChange={(v) => set('originCountry', v)} placeholder="Ethiopia" list="coffee-countries" />

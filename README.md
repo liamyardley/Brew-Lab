@@ -26,6 +26,7 @@ The build uses relative paths and hash routing, so `dist/` works from any sub-pa
 | Coffee countries, spellings and regions | `src/lib/origins.ts` |
 | bArIsta's brew tips (rules, rest periods, choosing one) and coffee facts | `src/lib/tips.ts`, `src/lib/facts.ts` |
 | Badges: every rule, levels and ring colours | `src/lib/badges.ts` |
+| bArIsta AI: the key on this device, OpenRouter calls, reading a bag and the roaster's page | `src/lib/barista.ts`, `src/lib/scan.ts` |
 | Bean map counts per country and region | `src/lib/beanMap.ts` |
 | Map shapes, drawn once by `npm run build:map` (run it after changing `origins.ts`) | `scripts/build-bean-map.ts` → `src/data/bean-map.json` |
 | Brew profiles: stage types, slider ranges, built-in presets, graph maths | `src/lib/profiles.ts` |
@@ -49,4 +50,4 @@ The build uses relative paths and hash routing, so `dist/` works from any sub-pa
 5. **The Daily Grind** (stats, done; the code calls it Insights): rating over time, what you rate highest (origin, process, roast, roaster, bean, brewer, café, drink), what your favourite cups have in common, dial-in charts with your sweet spot per method, common misses, and the flavours you find.
 6. **Bean map and top cafés** (done): coffee-belt countries shaded by how many of your beans (or cups) came from each, scaled to your most-bought country. Tap a country for its regions as pins. Your top 5 cafés by cups logged, on the Cafés page and in The Daily Grind.
 7. **bArIsta offline** (done): one quiet tip on the new brew screen from rules over your log (freshness, last time's result, technique, exploring, care) and coffee facts for every origin. **Bean There, Done That**: about 150 badges earned from your log (cups, methods, drinks, a passport stamp per country, areas, varietals, processes, altitude, roasts, bags, tasting skill, cafés, habits), most levelling up every 5 cups. Plan and full lists in [docs/BARISTA_PLAN.md](docs/BARISTA_PLAN.md).
-8. **bArIsta (LLM features):** brew and dial-in advice from your own kit and log, new drink recipes, bean label scanning. Planned on Gemma 4 through a hosted API such as OpenRouter.
+8. **bArIsta (LLM features)**, in progress. Done: your own OpenRouter key in Settings (kept on the device), and **Scan the bag** on the bean form, which reads the label from a photo and fills gaps from the roaster's own page. Still to come: brew and dial-in advice from your own kit and log, and new drink recipes. Runs on Gemma 4 (26B-A4B) through OpenRouter.

@@ -453,3 +453,4 @@ details.cafe-card > summary .chev { transition: transform 0.15s; color: var(--mu
 .badges-card-coins { display: flex; }
 .badges-card-coins .coin { border-width: 3px; margin-right: -10px; }
 .badges-card-coins .coin:last-child { margin-right: 4px; }
+.scan-card { padding: 10px 12px; border-radius: var(--radius-sm); background: var(--accent-soft); border: 1px solid color-mix(in srgb, var(--accent) 25%, transparent); }

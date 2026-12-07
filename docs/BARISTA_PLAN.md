@@ -169,6 +169,29 @@ MOOD (optional): {e.g. "something cold and fruity"}
 Response: `name, bean (one from my shelf), coffee (recipe), ingredients[],
 steps[], whyItWorks`.
 
+### Built: reading a bag (December 2026)
+
+Two steps, in `src/lib/scan.ts`:
+
+1. **The bag:** the photo (shrunk to 1280 px) goes to Gemma with thinking
+   off and a strict JSON schema. Only what's printed is copied. This is the
+   only source of the roast date.
+2. **The roaster's page:** a text request with OpenRouter's web search
+   (Exa, 5 results, $0.007 a search) on "roaster + name + country". The
+   website's details are only used if the page it cites is one the search
+   returned, which stops made-up pages. The page link is saved to the bean.
+
+Bag details win; the website only fills blanks; nothing you've typed is
+overwritten, and Undo puts the form back. **🔎 Look it up** runs step 2 on
+its own from the typed roaster and name. Every request asks for providers
+that don't keep data (`provider.data_collection: "deny"`). If no provider
+offers strict JSON, it retries once without it, and the prompt still asks
+for JSON. A scan costs about a penny; the cost is shown after each one.
+
+Confirmed on OpenRouter (December 2026): `google/gemma-4-26b-a4b-it` takes
+image input, 15 of 16 providers support structured outputs and reasoning,
+and browser calls are allowed (CORS `*`).
+
 ## 5. Build order
 
 1. Settings: key, model, credit-limit reminder, a "Test connection" button.
