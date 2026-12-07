@@ -353,7 +353,7 @@ details.sub-more[open] > summary { color: var(--muted); }
 .wheel-hub-name.on { fill: #fff; }
 .wheel-legend { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; }
 
-/* ---- Café tastings ------------------------------------------------------- */
+/* ---- CafÃ© tastings ------------------------------------------------------- */
 .method-icon.cafe { background: color-mix(in srgb, var(--good) 16%, var(--surface)); color: var(--good); }
 .place-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .check-row { display: flex; align-items: center; gap: 10px; cursor: pointer; }
@@ -391,3 +391,21 @@ details.cafe-card > summary .chev { transition: transform 0.15s; color: var(--mu
 .data-table { width: 100%; border-collapse: collapse; font-size: 0.82rem; font-variant-numeric: tabular-nums; }
 .data-table th, .data-table td { text-align: left; padding: 5px 6px; border-bottom: 1px solid var(--line); }
 .data-table th { color: var(--muted); font-weight: 600; }
+
+/* ---- Bean map ---- */
+.map-svg { display: block; width: 100%; height: auto; }
+.map-land { fill: var(--surface-2); stroke: var(--surface); stroke-width: 0.6; vector-effect: non-scaling-stroke; }
+.map-country { fill: var(--surface-2); stroke: var(--line); stroke-width: 0.8; vector-effect: non-scaling-stroke; cursor: pointer; }
+.map-country.tried { stroke: var(--surface); }
+.map-country:hover { stroke: var(--text); }
+.map-country.focus { fill: var(--accent-soft); stroke: var(--graph); stroke-width: 1.4; cursor: default; }
+.map-pin { fill: var(--graph); stroke: var(--surface); stroke-width: 2; vector-effect: non-scaling-stroke; }
+.map-pin.other { fill: var(--surface); stroke: var(--muted); stroke-width: 1.2; }
+.map-pin-label { fill: var(--text); font-family: var(--font); font-weight: 600; paint-order: stroke; stroke: var(--surface); stroke-linejoin: round; }
+.map-loading { display: grid; place-items: center; min-height: 200px; }
+.map-legend { display: flex; align-items: center; gap: 8px; margin-top: 8px; flex-wrap: wrap; }
+.map-ramp { flex: 1; min-width: 60px; height: 8px; border-radius: 4px;
+  background: linear-gradient(90deg, color-mix(in srgb, var(--graph) 15%, var(--surface-2)), var(--graph)); }
+.map-swatch { width: 14px; height: 14px; border-radius: 4px; flex: none; border: 1px solid var(--line); }
+.map-key { display: inline-block; width: 10px; height: 10px; border-radius: 50%; background: var(--graph); border: 2px solid var(--surface); box-shadow: 0 0 0 1px var(--graph); }
+.map-key.other { width: 7px; height: 7px; background: var(--surface); border: 1.2px solid var(--muted); box-shadow: none; }

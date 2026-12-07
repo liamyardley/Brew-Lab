@@ -11,6 +11,7 @@ import { ProfileEditor } from './screens/ProfileEditor';
 import { Settings } from './screens/Settings';
 import { CafeDetail, CafeForm, Cafes } from './screens/Cafe';
 import { Insights } from './screens/Insights';
+import { BeanMap, CountryMap } from './screens/BeanMap';
 import { useAutoBackup } from './lib/driveActions';
 
 export const App = () => {
@@ -35,6 +36,8 @@ export const App = () => {
         <Route path="/out/:id/edit" element={<CafeForm />} />
         <Route path="/cafes" element={<Cafes />} />
         <Route path="/insights" element={<Insights />} />
+        <Route path="/map" element={<BeanMap />} />
+        <Route path="/map/:iso" element={<CountryMap />} />
         <Route path="/beans" element={<Beans />} />
         <Route path="/beans/new" element={<BeanForm />} />
         <Route path="/beans/:id" element={<BeanDetail />} />

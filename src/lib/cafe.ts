@@ -32,6 +32,12 @@ export interface CafeSummary {
   tastings: CafeTasting[];
 }
 
+/** Your most-visited cafés: most cups first, then higher rated, then most recent. */
+export const topCafes = (cafes: CafeSummary[], n = 5): CafeSummary[] =>
+  [...cafes]
+    .sort((a, b) => b.visits - a.visits || (b.rating ?? -1) - (a.rating ?? -1) || b.last.localeCompare(a.last))
+    .slice(0, n);
+
 /** One entry per café, most recently visited first. */
 export const summariseCafes = (list: CafeTasting[]): CafeSummary[] => {
   const byKey = new Map<string, CafeTasting[]>();

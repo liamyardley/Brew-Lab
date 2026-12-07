@@ -6,6 +6,7 @@ import type { Bean, Brew, Brewer, Bottleneck, CafeTasting, MethodKind, Tasting }
 import { averageBalance, BOTTLENECKS, type BalanceKey } from './tasting';
 import { FLAVOUR_WHEEL, locateFlavour } from './flavours';
 import { daysOffRoast } from './util';
+import { normaliseCountry } from './origins';
 
 export interface Cup {
   id: string;
@@ -44,7 +45,7 @@ export const toCups = (
     return {
       id: b.id, kind: 'brew', at: b.brewedAt, method: b.method, stars: b.tasting?.stars, tasting: b.tasting,
       bottleneck: b.tasting?.bottleneck, beanId: b.beanId, bean: bean?.name, roaster: tidy(bean?.roaster),
-      origin: tidy(bean?.originCountry), process: tidy(bean?.process), roast: bean?.roastLevel,
+      origin: tidy(normaliseCountry(bean?.originCountry)), process: tidy(bean?.process), roast: bean?.roastLevel,
       brewer: lookups.brewers.get(b.brewerId)?.name, drink: b.drink?.name, grinderId: b.grinderId, grind: b.grindSetting,
       doseG: b.doseG, ratio: b.doseG > 0 && b.outG > 0 ? Math.round((b.outG / b.doseG) * 10) / 10 : undefined,
       tempC: b.waterTempC, timeS: b.totalTimeS, daysOff: daysOffRoast(bean?.roastDate, b.brewedAt) ?? undefined,
@@ -55,7 +56,7 @@ export const toCups = (
     return {
       id: t.id, kind: 'out', at: t.tastedAt, method: t.method, stars: t.tasting?.stars, tasting: t.tasting,
       beanId: t.beanId, bean: bean?.name ?? tidy(t.bean?.name), roaster: tidy(bean?.roaster ?? t.bean?.roaster),
-      origin: tidy(bean?.originCountry ?? t.bean?.originCountry), process: tidy(bean?.process ?? t.bean?.process),
+      origin: tidy(normaliseCountry(bean?.originCountry ?? t.bean?.originCountry)), process: tidy(bean?.process ?? t.bean?.process),
       roast: bean?.roastLevel, cafe: t.cafe, drink: t.drink,
     };
   });

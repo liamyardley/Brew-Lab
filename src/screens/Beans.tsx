@@ -10,8 +10,14 @@ import { daysOffRoast, parseTags, todayLocal } from '../lib/util';
 import { Empty, Field, More, NumberInput, Page, Section, Segmented, TextInput, useToast } from '../components/ui';
 import { BeanCard, BrewRow, CafeRow, useLookups } from '../components/shared';
 import { Icon } from '../components/Icon';
+import { COFFEE_COUNTRIES, findCountry } from '../lib/origins';
 
-export const PROCESSES = ['Washed', 'Natural', 'Honey', 'Anaerobic', 'Thermal shock', 'Carbonic maceration', 'Wet-hulled', 'Decaf'];
+/** Suggestions for an origin input with list="coffee-countries". Typing anything else still works. */
+export const CountryOptions = () => (
+  <datalist id="coffee-countries">{[...COFFEE_COUNTRIES].sort((a, b) => a.name.localeCompare(b.name)).map((c) => <option key={c.iso} value={c.name} />)}</datalist>
+);
+
+export const PROCESSES =['Washed', 'Natural', 'Honey', 'Anaerobic', 'Thermal shock', 'Carbonic maceration', 'Wet-hulled', 'Decaf'];
 export const ROAST_LEVELS = ['Light', 'Medium-light', 'Medium', 'Medium-dark', 'Dark'];
 
 export const Beans = () => {
@@ -21,7 +27,10 @@ export const Beans = () => {
   const toBuy = beans.filter((b) => !b.isActive && b.wishlist);
   const finished = beans.filter((b) => !b.isActive && !b.wishlist);
   return (
-    <Page title="Beans" actions={<Link to="/beans/new" className="icon-btn" aria-label="Add bean"><Icon name="plus" /></Link>}>
+    <Page title="Beans" actions={<>
+      <Link to="/map" className="icon-btn" aria-label="Bean map"><Icon name="globe" /></Link>
+      <Link to="/beans/new" className="icon-btn" aria-label="Add bean"><Icon name="plus" /></Link>
+    </>}>
       <Section title="On the shelf">
         {active.length ? (
           <div className="stack">{active.map((b) => <BeanCard key={b.id} bean={b} to={`/beans/${b.id}`} />)}</div>
@@ -157,8 +166,14 @@ export const BeanForm = () => {
 
         <More title="Origin details" open={!!existing && !!(existing.originCountry || existing.process)}>
           <div className="grid-2">
-            <Field label="Country"><TextInput value={draft.originCountry} onChange={(v) => set('originCountry', v)} placeholder="Ethiopia" /></Field>
-            <Field label="Region"><TextInput value={draft.region} onChange={(v) => set('region', v)} placeholder="Yirgacheffe" /></Field>
+            <Field label="Country">
+              <TextInput value={draft.originCountry} onChange={(v) => set('originCountry', v)} placeholder="Ethiopia" list="coffee-countries" />
+              <CountryOptions />
+            </Field>
+            <Field label="Region">
+              <TextInput value={draft.region} onChange={(v) => set('region', v)} placeholder={findCountry(draft.originCountry)?.regions[0]?.name ?? 'Yirgacheffe'} list="coffee-regions" />
+              <datalist id="coffee-regions">{findCountry(draft.originCountry)?.regions.map((r) => <option key={r.name} value={r.name} />)}</datalist>
+            </Field>
           </div>
           <div className="grid-2">
             <Field label="Altitude"><NumberInput value={draft.altitudeMasl} onChange={(v) => set('altitudeMasl', v)} suffix="masl" decimal={false} /></Field>

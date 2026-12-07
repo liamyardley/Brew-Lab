@@ -5,6 +5,7 @@ import Dexie, { type EntityTable } from 'dexie';
 import type { Bean, Brew, Brewer, CafeTasting, DrinkRecipe, Grinder, MethodKind, Profile, Tasting } from './types';
 import { mergeNotes, normaliseDrink, normaliseTasting } from './tasting';
 import { BUILT_IN_PROFILES } from './profiles';
+import { normaliseCountry } from './origins';
 import { nowIso, uid } from './util';
 
 export class BrewDB extends Dexie {
@@ -29,6 +30,15 @@ export class BrewDB extends Dexie {
     this.version(2).stores({ drinks: 'id, name' });
     // v3: coffees tasted while out.
     this.version(3).stores({ cafeTastings: 'id, tastedAt, cafe, beanId' });
+    // v4: no new tables; tidy typed origin countries to the bean map's spelling.
+    this.version(4).stores({}).upgrade(async (tx) => {
+      await tx.table('beans').toCollection().modify((b: Bean) => {
+        if (b.originCountry) b.originCountry = normaliseCountry(b.originCountry);
+      });
+      await tx.table('cafeTastings').toCollection().modify((t: CafeTasting) => {
+        if (t.bean?.originCountry) t.bean.originCountry = normaliseCountry(t.bean.originCountry);
+      });
+    });
     // Keep built-in profiles current on every open; user profiles are untouched.
     this.on('ready', async () => {
       await this.profiles.bulkPut(BUILT_IN_PROFILES);
@@ -50,8 +60,9 @@ export type BeanInput = Omit<Bean, 'id' | 'createdAt' | 'updatedAt' | 'remaining
   remainingWeightG?: number;
 };
 
-export const saveBean = async (input: BeanInput): Promise<string> => {
+export const saveBean = async (raw: BeanInput): Promise<string> => {
   const now = nowIso();
+  const input: BeanInput = 'originCountry' in raw ? { ...raw, originCountry: normaliseCountry(raw.originCountry) } : raw;
   if (input.id) {
     const existing = await db.beans.get(input.id);
     if (existing) {
@@ -255,7 +266,7 @@ const tidyBean = (b?: CafeTasting['bean']): CafeTasting['bean'] => {
   const out = {
     roaster: b.roaster?.trim() || undefined,
     name: b.name?.trim() || undefined,
-    originCountry: b.originCountry?.trim() || undefined,
+    originCountry: normaliseCountry(b.originCountry),
     process: b.process?.trim() || undefined,
     roasterNotes: b.roasterNotes?.length ? b.roasterNotes : undefined,
   };

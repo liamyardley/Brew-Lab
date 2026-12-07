@@ -23,6 +23,9 @@ The build uses relative paths and hash routing, so `dist/` works from any sub-pa
 | IndexedDB (Dexie): beans, brewers, grinders, profiles, brews, drinks, café tastings | `src/lib/db.ts` |
 | Café tastings: drink picks, map links, per-café summaries | `src/lib/cafe.ts` |
 | Analytics: rankings, trends, dial-in, sweet spot | `src/lib/insights.ts` |
+| Coffee countries, spellings and regions | `src/lib/origins.ts` |
+| Bean map counts per country and region | `src/lib/beanMap.ts` |
+| Map shapes, drawn once by `npm run build:map` (run it after changing `origins.ts`) | `scripts/build-bean-map.ts` → `src/data/bean-map.json` |
 | Brew profiles: stage types, slider ranges, built-in presets, graph maths | `src/lib/profiles.ts` |
 | Per-grinder scales | `src/lib/grind.ts` |
 | JSON export / import (also the future Drive backup format) | `src/lib/backup.ts` |
@@ -42,4 +45,5 @@ The build uses relative paths and hash routing, so `dist/` works from any sub-pa
 3. **Google Drive backup** (done, needs a client ID; see [DRIVE_SETUP.md](DRIVE_SETUP.md)): connect, back up, restore, auto-backup after changes, a home-screen reminder, and a guard that stops an empty device overwriting a fuller backup.
 4. **Tasting out** (done): log a coffee at a café (café, optional location, drink, bean details, the same tasting). Shows in History under **Out** and on a Cafés page. A bean you liked can go on a **To buy** list.
 5. **Insights** (done): rating over time, what you rate highest (origin, process, roast, roaster, bean, brewer, café, drink), what your favourite cups have in common, dial-in charts with your sweet spot per method, common misses, and the flavours you find.
-6. **LLM features:** the AI barista, bean label scanning, and specs from equipment product links.
+6. **Bean map and top cafés** (done): coffee-belt countries shaded by how many of your beans (or cups) came from each, scaled to your most-bought country. Tap a country for its regions as pins. Your top 5 cafés by cups logged, on the Cafés page and in Insights.
+7. **bArIsta (LLM features):** brew and dial-in advice from your own kit and log, new drink recipes, bean label scanning. Planned on Gemma 4 through a hosted API such as OpenRouter.

@@ -9,12 +9,14 @@ import {
   type Axis, type Dimension, type Period, type Scope,
 } from '../lib/insights';
 import { BALANCE } from '../lib/tasting';
+import { summariseOrigins } from '../lib/beanMap';
+import { summariseCafes } from '../lib/cafe';
+import { TopCafes } from './Cafe';
 import { METHODS, METHOD_ORDER } from '../lib/profiles';
 import { formatGrind } from '../lib/grind';
 import { formatDuration } from '../lib/util';
 import { Empty, Page, Section, Segmented } from '../components/ui';
 import { useLookups } from '../components/shared';
-import { BeansInline } from '../components/Tasting';
 import { Radar } from '../components/Radar';
 import { BarRows, DataTable, ScatterChart, TrendChart } from '../components/Charts';
 import { Icon } from '../components/Icon';
@@ -62,6 +64,9 @@ export const Insights = () => {
   const shownDim = dimsWithData.some((d) => d.value === dim) ? dim : dimsWithData[0]?.value ?? dim;
   const ranked = rankBy(list, shownDim);
   const flavours = flavourStats(list);
+  // Origins of the cups in this view, as on the bean map's "Cups" setting.
+  const ids = new Set(list.map((c) => c.id));
+  const origins = summariseOrigins('cups', [...lookups.beans.values()], (brews ?? []).filter((b) => ids.has(b.id)), (out ?? []).filter((t) => ids.has(t.id)));
   const misses = bottleneckCounts(list);
 
   const method = dialMethod ?? (scope !== 'all' && scope !== 'home' && scope !== 'out' ? scope : busiestMethod(list));
@@ -216,6 +221,25 @@ export const Insights = () => {
             </Section>
           )}
 
+          <Section title="Where your coffee is from" action={<Link to="/map" className="small muted">Bean map</Link>}>
+            <Link to="/map" className="card stack" style={{ textDecoration: 'none', color: 'inherit' }}>
+              {origins.countries.length ? (
+                <>
+                  <BarRows
+                    rows={origins.countries.slice(0, 5).map((c) => ({ key: c.country.iso, label: c.country.name, v: c.count }))}
+                    max={origins.max}
+                    value={(v) => cups(v)}
+                  />
+                  <div className="small row" style={{ gap: 6, color: 'var(--accent)' }}>
+                    <Icon name="globe" size={16} /> {origins.countries.length} {origins.countries.length === 1 ? 'country' : 'countries'} · open the bean map
+                  </div>
+                </>
+              ) : (
+                <div className="small muted">Add the origin country to your beans to see where your coffee comes from, on a map.</div>
+              )}
+            </Link>
+          </Section>
+
           {flavours.families.length > 0 && (
             <Section title="Flavours you find">
               <div className="card stack">
@@ -239,21 +263,8 @@ export const Insights = () => {
           )}
 
           {scope !== 'home' && list.some((c) => c.kind === 'out') && (
-            <Section title="Cafés" action={<Link to="/cafes" className="small muted">All cafés</Link>}>
-              <div className="card stack">
-                {rankBy(list, 'cafe').length ? (
-                  rankBy(list, 'cafe').slice(0, 5).map((c) => (
-                    <div key={c.label} className="row small">
-                      <Icon name="cafe" size={16} />
-                      <span className="grow ellipsis">{c.label}</span>
-                      <BeansInline value={Math.round(c.avg * 2) / 2} size={18} />
-                      <span className="muted num">{c.avg.toFixed(1)} · {c.n}</span>
-                    </div>
-                  ))
-                ) : (
-                  <div className="small muted">Rate your café coffees to rank them.</div>
-                )}
-              </div>
+            <Section title="Your top cafés" action={<Link to="/cafes" className="small muted">All cafés</Link>}>
+              <TopCafes cafes={summariseCafes((out ?? []).filter((t) => ids.has(t.id)))} />
             </Section>
           )}
         </>

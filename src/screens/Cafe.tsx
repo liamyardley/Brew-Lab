@@ -3,7 +3,7 @@ import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'reac
 import { useLiveQuery } from 'dexie-react-hooks';
 import { db, deleteCafeTasting, saveCafeBeanToWishlist, saveCafeTasting, saveCafeTaste } from '../lib/db';
 import type { CafeBean, CafeTasting, MethodKind, Tasting } from '../lib/types';
-import { CAFE_DRINKS, cafeKey, mapLink, summariseCafes } from '../lib/cafe';
+import { CAFE_DRINKS, cafeKey, mapLink, summariseCafes, topCafes, type CafeSummary } from '../lib/cafe';
 import { METHODS, METHOD_ORDER } from '../lib/profiles';
 import { emptyTasting, hasTasting } from '../lib/tasting';
 import { nowIso, parseTags, relativeDay, timeOfDay, toLocalInput } from '../lib/util';
@@ -11,7 +11,7 @@ import { Empty, Field, More, NumberInput, Page, Section, Segmented, TextInput, u
 import { AutoSaveTasting, BeansInline, TastingEditor, type NoteSource } from '../components/Tasting';
 import { CafeRow, useLookups } from '../components/shared';
 import { Icon } from '../components/Icon';
-import { PROCESSES } from './Beans';
+import { CountryOptions, PROCESSES } from './Beans';
 
 interface Draft {
   cafe: string;
@@ -226,7 +226,10 @@ export const CafeForm = () => {
                 <Field label="Coffee"><TextInput value={draft.bean.name} onChange={(v) => setBean({ name: v })} placeholder="Red Brick" /></Field>
               </div>
               <div className="grid-2">
-                <Field label="Origin"><TextInput value={draft.bean.originCountry} onChange={(v) => setBean({ originCountry: v })} placeholder="Ethiopia" /></Field>
+                <Field label="Origin">
+                  <TextInput value={draft.bean.originCountry} onChange={(v) => setBean({ originCountry: v })} placeholder="Ethiopia" list="coffee-countries" />
+                  <CountryOptions />
+                </Field>
                 <Field label="Process">
                   <TextInput value={draft.bean.process} onChange={(v) => setBean({ process: v })} list="cafe-processes" placeholder="Washed" />
                   <datalist id="cafe-processes">{PROCESSES.map((p) => <option key={p} value={p} />)}</datalist>
@@ -352,6 +355,22 @@ export const CafeDetail = () => {
   );
 };
 
+/** The cafés you have logged most cups at, with your average rating at each. */
+export const TopCafes = ({ cafes, n = 5 }: { cafes: CafeSummary[]; n?: number }) => (
+  <div className="list">
+    {topCafes(cafes, n).map((c, i) => (
+      <Link key={c.name} to={`/cafes#${encodeURIComponent(cafeKey(c.name))}`} className="list-item">
+        <span className="stage-num">{i + 1}</span>
+        <span className="grow" style={{ flex: 1, minWidth: 0 }}>
+          <span className="ellipsis" style={{ display: 'block' }}>{c.name}</span>
+          <span className="tiny muted">{c.visits} cup{c.visits === 1 ? '' : 's'}{c.rating !== null ? ` · avg ${c.rating.toFixed(1)}` : ''}</span>
+        </span>
+        {c.rating !== null && <BeansInline value={Math.round(c.rating * 2) / 2} size={18} />}
+      </Link>
+    ))}
+  </div>
+);
+
 /** Every café you have tasted at, with your average rating there. */
 export const Cafes = () => {
   const all = useLiveQuery(() => db.cafeTastings.toArray(), []);
@@ -363,7 +382,6 @@ export const Cafes = () => {
   }, [open, all]);
   if (!all || !lookups) return <Page title="Cafés" back>{null}</Page>;
   const cafes = summariseCafes(all);
-  const ranked = [...cafes].filter((c) => c.rating !== null).sort((a, b) => b.rating! - a.rating! || b.visits - a.visits);
 
   return (
     <Page title="Cafés" back actions={<Link to="/out/new" className="icon-btn" aria-label="New tasting out"><Icon name="plus" /></Link>}>
@@ -376,17 +394,9 @@ export const Cafes = () => {
         </div>
       ) : (
         <>
-          {ranked.length > 1 && (
-            <Section title="Your favourites">
-              <div className="list">
-                {ranked.slice(0, 3).map((c, i) => (
-                  <Link key={c.name} to={`/cafes#${encodeURIComponent(cafeKey(c.name))}`} className="list-item">
-                    <span className="stage-num">{i + 1}</span>
-                    <span className="grow ellipsis" style={{ flex: 1 }}>{c.name}</span>
-                    <BeansInline value={Math.round(c.rating! * 2) / 2} size={20} />
-                  </Link>
-                ))}
-              </div>
+          {cafes.length > 1 && (
+            <Section title={`Your top ${Math.min(5, cafes.length)}`}>
+              <TopCafes cafes={cafes} />
             </Section>
           )}
           <Section title="All cafés">
@@ -398,7 +408,7 @@ export const Cafes = () => {
                     <div className="grow">
                       <div className="strong ellipsis">{c.name}</div>
                       <div className="small muted">
-                        {c.visits} tasting{c.visits === 1 ? '' : 's'} · last {relativeDay(c.last)}
+                        {c.visits} cup{c.visits === 1 ? '' : 's'} · last {relativeDay(c.last)}
                         {c.rating !== null && <> · avg {c.rating.toFixed(1)}</>}
                       </div>
                     </div>
