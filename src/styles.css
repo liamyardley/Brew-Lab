@@ -417,3 +417,39 @@ details.cafe-card > summary .chev { transition: transform 0.15s; color: var(--mu
 .tip-text { flex: 1; min-width: 0; line-height: 1.45; }
 .tip-who { font-weight: 700; color: var(--accent); margin-right: 2px; }
 .tip-line .icon-btn { margin-top: -4px; }
+
+/* ---- Bean There, Done That ---- */
+.coin { position: relative; display: inline-grid; place-items: center; border-radius: 50%; flex: none;
+  background: radial-gradient(circle at 35% 30%, var(--surface), var(--surface-2)); border: 5px solid var(--ring, #e9d8bf);
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--ring, #e9d8bf) 60%, transparent), inset 0 -3px 0 rgba(0, 0, 0, 0.06); line-height: 1; }
+.coin.tier-crema { --ring: #e6d3b6; }
+.coin.tier-bronze { --ring: #b07a43; }
+.coin.tier-silver { --ring: #a8adb4; }
+.coin.tier-gold { --ring: #d4a72c; }
+.coin.tier-dark { --ring: #3b2a20; }
+.coin.tier-locked { --ring: var(--line); background: var(--surface-2); border-style: dashed; }
+.coin.tier-locked .coin-face { color: var(--muted); font-size: 0.7em; font-weight: 700; font-family: var(--font); }
+.coin-level { position: absolute; bottom: -6px; right: -8px; background: var(--ring); color: #fff; font-size: 11px; font-weight: 700;
+  padding: 1px 6px; border-radius: 999px; font-family: var(--font); border: 2px solid var(--surface); }
+.coin.tier-crema .coin-level { color: var(--text); }
+.coin-new { position: absolute; top: -6px; left: -6px; background: var(--accent); color: var(--accent-ink); font-size: 10px; font-weight: 700;
+  padding: 1px 6px; border-radius: 999px; font-family: var(--font); }
+.badge-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); gap: 14px 8px; }
+.badge-cell { display: flex; flex-direction: column; align-items: center; gap: 6px; background: none; border: 0; padding: 4px; cursor: pointer; color: inherit; font: inherit; }
+.badge-cell.locked .badge-name { color: var(--muted); }
+.badge-name { font-size: 0.76rem; line-height: 1.25; text-align: center; font-weight: 600; }
+.badge-summary { display: flex; gap: 16px; align-items: center; }
+.badge-count { display: flex; flex-direction: column; align-items: center; min-width: 72px; }
+.badge-count .num { font-size: 2.2rem; font-weight: 800; color: var(--accent); line-height: 1; }
+.next-up { display: flex; align-items: center; gap: 8px; background: var(--surface-2); border: 0; border-radius: var(--radius-sm); padding: 6px 10px; color: inherit; font: inherit; cursor: pointer; text-align: left; }
+.next-emoji { font-size: 1.1rem; }
+.sheet-backdrop { position: fixed; inset: 0; background: rgba(20, 14, 10, 0.45); display: flex; align-items: flex-end; justify-content: center; z-index: 50; }
+.sheet { width: min(480px, 100%); border-radius: 18px 18px 0 0; padding: 22px 20px calc(22px + env(safe-area-inset-bottom)); display: flex; flex-direction: column; align-items: center; text-align: center; }
+.badge-notice { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(var(--nav-h) + 14px + env(safe-area-inset-bottom)); z-index: 40;
+  display: flex; align-items: center; gap: 8px; max-width: calc(100% - 24px); background: var(--text); color: var(--bg); border-radius: 999px; padding: 6px 6px 6px 14px;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.18); text-decoration: none; font-size: 0.9rem; }
+.badge-notice .icon-btn { color: inherit; }
+.badges-card { display: flex; align-items: center; gap: 12px; text-decoration: none; color: inherit; }
+.badges-card-coins { display: flex; }
+.badges-card-coins .coin { border-width: 3px; margin-right: -10px; }
+.badges-card-coins .coin:last-child { margin-right: 4px; }

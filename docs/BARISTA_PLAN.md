@@ -626,6 +626,10 @@ for months.
 A page of badges earned from your log, opened from **The Daily Grind**
 (the stats page, renamed from Insights) and from a badge icon on Home.
 
+**Built** (December 2026), with every badge below: `src/lib/badges.ts`
+(rules) and `src/screens/Badges.tsx` (page, coins, new-badge notice). The
+F7 tip ("this cup takes Kenya Dig It? to the next level") is built too.
+
 ### How it works
 
 - **Earned from what's already logged,** so your existing brews and café

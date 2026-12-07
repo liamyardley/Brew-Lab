@@ -10,6 +10,7 @@ import { formatGrind } from './grind';
 import { daysOffRoast } from './util';
 import { COFFEE_COUNTRIES, findCountry } from './origins';
 import { COUNTRY_FACTS, COUNTRY_STYLE, GENERAL_FACTS } from './facts';
+import { countryBadgeName } from './badges';
 
 export interface TipContext {
   now: Date;
@@ -288,6 +289,22 @@ export const RULES: Rule[] = [
       if (f.brews.length < 20 || f.brews.some((b) => b.method !== f.method)) return null;
       const other = f.brewers.find((b) => b.isActive && b.method !== f.method);
       return other ? `You’ve only brewed ${f.methodLabel.toLowerCase()} so far. ${f.bean.name} could be lovely through the ${other.name} too.` : null;
+    } },
+
+  { id: 'F7', rest: 14, scope: (f) => findCountry(f.bean.originCountry)?.iso ?? 'none',
+    check: (f) => {
+      const country = findCountry(f.bean.originCountry);
+      if (!country) return null;
+      const byId = new Map(f.beans.map((b) => [b.id, b]));
+      const before = f.brews.filter((b) => findCountry(byId.get(b.beanId)?.originCountry)?.iso === country.iso).length
+        + f.out.filter((t) => findCountry((t.beanId ? byId.get(t.beanId)?.originCountry : undefined) ?? t.bean?.originCountry)?.iso === country.iso).length;
+      if (before === 0) return null;
+      const next = before < 5 ? 5 : Math.floor(before / 5) * 5 + 5;
+      const after = next - (before + 1);
+      const badge = countryBadgeName(country);
+      if (after === 0) return `This ${country.name} cup takes your “${badge}” badge to level ×${next}.`;
+      if (after <= 2) return `${after === 1 ? 'One more' : 'Two more'} ${country.name} cup${after === 1 ? '' : 's'} after this one for the next level of “${badge}”.`;
+      return null;
     } },
 
   // ---- H. Care ---------------------------------------------------------------

@@ -12,6 +12,8 @@ import { BALANCE } from '../lib/tasting';
 import { summariseOrigins } from '../lib/beanMap';
 import { summariseCafes } from '../lib/cafe';
 import { TopCafes } from './Cafe';
+import { Coin, useBadgeData } from './Badges';
+import { badgeStates, nextUp } from '../lib/badges';
 import { METHODS, METHOD_ORDER } from '../lib/profiles';
 import { formatGrind } from '../lib/grind';
 import { formatDuration } from '../lib/util';
@@ -106,6 +108,8 @@ export const Insights = () => {
   return (
     <Page title="The Daily Grind" back>
       {filters}
+
+      <BadgesCard />
 
       <div className="card stat-grid" style={{ marginTop: 14 }}>
         <div className="stat"><span className="v">{list.length}</span><span className="k">Cups</span></div>
@@ -271,6 +275,29 @@ export const Insights = () => {
         </>
       )}
     </Page>
+  );
+};
+
+/** A way into the badges: how many, and the most recent few as coins. */
+const BadgesCard = () => {
+  const data = useBadgeData();
+  const states = useMemo(() => (data ? badgeStates(data) : undefined), [data]);
+  if (!states) return null;
+  const earned = states.filter((b) => b.unlocked);
+  const up = nextUp(states, 1)[0];
+  return (
+    <Link to="/badges" className="card badges-card" style={{ marginTop: 14 }}>
+      <div className="badges-card-coins">
+        {(earned.length ? earned.slice(-4).reverse() : states.slice(0, 3)).map((b) => <Coin key={b.def.id} b={b} size={40} />)}
+      </div>
+      <div style={{ flex: 1, minWidth: 0 }}>
+        <div className="strong">Bean There, Done That</div>
+        <div className="small muted ellipsis">
+          {earned.length} badge{earned.length === 1 ? '' : 's'}{up ? ` · next: ${up.b.def.name}, ${up.left} to go` : ''}
+        </div>
+      </div>
+      <Icon name="chev" size={18} />
+    </Link>
   );
 };
 

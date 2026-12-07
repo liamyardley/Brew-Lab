@@ -12,6 +12,7 @@ import { Settings } from './screens/Settings';
 import { CafeDetail, CafeForm, Cafes } from './screens/Cafe';
 import { Insights } from './screens/Insights';
 import { BeanMap, CountryMap } from './screens/BeanMap';
+import { BadgeNotice, Badges } from './screens/Badges';
 import { useAutoBackup } from './lib/driveActions';
 
 export const App = () => {
@@ -38,6 +39,7 @@ export const App = () => {
         <Route path="/insights" element={<Insights />} />
         <Route path="/map" element={<BeanMap />} />
         <Route path="/map/:iso" element={<CountryMap />} />
+        <Route path="/badges" element={<Badges />} />
         <Route path="/beans" element={<Beans />} />
         <Route path="/beans/new" element={<BeanForm />} />
         <Route path="/beans/:id" element={<BeanDetail />} />
@@ -54,6 +56,7 @@ export const App = () => {
         <Route path="/settings" element={<Settings />} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
+      <BadgeNotice />
       <nav className="nav" aria-label="Main">
         <div className="nav-inner">
           <NavLink to="/" end><Icon name="home" /><span>Home</span></NavLink>

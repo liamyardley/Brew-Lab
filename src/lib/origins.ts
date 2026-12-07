@@ -129,6 +129,19 @@ export const COFFEE_COUNTRIES: CoffeeCountry[] = [
   { name: 'Papua New Guinea', iso: '598', panel: 'asia', aliases: ['PNG'], regions: [r('Eastern Highlands', -6.3, 145.5, 'Goroka'), r('Western Highlands', -5.86, 144.2, 'Mount Hagen'), r('Simbu', -6.0, 144.9, 'Chimbu')] },
 ];
 
+/** Wider areas for the badges: the map panels, with the Americas and Arabia split out. */
+export type Area = 'South America' | 'Central America' | 'Caribbean' | 'Africa' | 'Arabia' | 'Asia & Pacific';
+export const AREAS: Area[] = ['South America', 'Central America', 'Caribbean', 'Africa', 'Arabia', 'Asia & Pacific'];
+const SOUTH = new Set(['Brazil', 'Colombia', 'Peru', 'Bolivia', 'Ecuador', 'Venezuela']);
+const CARIBBEAN = new Set(['Jamaica', 'Cuba', 'Haiti', 'Dominican Republic', 'Puerto Rico']);
+
+export const areaOf = (c: CoffeeCountry): Area => {
+  if (c.panel === 'asia') return 'Asia & Pacific';
+  if (c.panel === 'africa') return c.name === 'Yemen' ? 'Arabia' : 'Africa';
+  if (SOUTH.has(c.name)) return 'South America';
+  return CARIBBEAN.has(c.name) ? 'Caribbean' : 'Central America';
+};
+
 const fold = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
 
 const byName = new Map<string, CoffeeCountry>();

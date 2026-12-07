@@ -113,6 +113,16 @@ describe('method tips', () => {
   });
 });
 
+describe('badge nudges', () => {
+  it('says when this cup levels up a country badge, or is close to it', () => {
+    const kenya = bean({ originCountry: 'Kenya' });
+    const k = (count: number) => ctx({ bean: kenya, beans: [kenya], brews: Array.from({ length: count }, () => brew()) });
+    expect(applicableTips(k(4), emptyHistory()).find((t) => t.id === 'F7')?.text).toBe('This Kenya cup takes your “Kenya Dig It?” badge to level ×5.');
+    expect(applicableTips(k(7), emptyHistory()).find((t) => t.id === 'F7')?.text).toBe('Two more Kenya cups after this one for the next level of “Kenya Dig It?”.');
+    expect(ids(k(5))).not.toContain('F7');
+  });
+});
+
 describe('choosing one tip', () => {
   it('lets urgent tips through every time but spaces the rest', () => {
     const c = ctx({ brews: [brew(), brew(), brew()], bean: bean({ roastDate: daysAgo(20) }) });

@@ -21,6 +21,7 @@ export const Home = () => {
 
   const settings = (
     <>
+      <Link to="/badges" className="icon-btn" aria-label="Bean There, Done That (badges)"><Icon name="medal" /></Link>
       <Link to="/insights" className="icon-btn" aria-label="The Daily Grind (your stats)"><Icon name="chart" /></Link>
       <Link to="/settings" className="icon-btn" aria-label="Settings"><Icon name="settings" /></Link>
     </>
