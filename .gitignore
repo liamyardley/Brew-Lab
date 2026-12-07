@@ -4,3 +4,7 @@ dev-dist
 *.local
 *.tsbuildinfo
 personal/
+# Never commit secrets (API keys belong in the app's Settings, on the device)
+.env
+.env.*
+*.key

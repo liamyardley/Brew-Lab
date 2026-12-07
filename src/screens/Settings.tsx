@@ -6,6 +6,7 @@ import { Page, Section, useToast } from '../components/ui';
 import { Icon } from '../components/Icon';
 import { DriveBackupCard } from '../components/DriveBackup';
 import { loadHistory, saveHistory } from '../lib/tips';
+import { BaristaKeyCard } from '../components/BaristaKey';
 
 export const Settings = () => {
   const toast = useToast();
@@ -98,6 +99,8 @@ export const Settings = () => {
               <span className="muted"> · one short line on the new brew screen now and then: freshness, last time’s result, technique and coffee facts. Works offline.</span>
             </span>
           </label>
+          <div className="divider" />
+          <BaristaKeyCard />
         </div>
       </Section>
 
