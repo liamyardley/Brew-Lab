@@ -11,6 +11,7 @@ import { grindOptionsCount, isValidScale } from '../lib/grind';
 import { Empty, Field, More, NumberInput, Page, Section, Segmented, TextInput, useToast } from '../components/ui';
 import { GrindControl } from '../components/GrindControl';
 import { Icon, MethodIcon } from '../components/Icon';
+import { looksLikeLever } from '../lib/tips';
 
 export const Kit = () => {
   const brewers = useLiveQuery(() => db.brewers.toArray(), []);
@@ -137,21 +138,26 @@ export const BrewerForm = () => {
   const [method, setMethod] = useState<MethodKind | undefined>((params.get('method') as MethodKind) || undefined);
   const [productUrl, setProductUrl] = useState('');
   const [notes, setNotes] = useState('');
+  const [lever, setLever] = useState<boolean | undefined>();
   const [error, setError] = useState('');
 
   useEffect(() => {
     if (!id) return;
     db.brewers.get(id).then((b) => {
       if (!b) return navigate('/kit', { replace: true });
-      setExisting(b); setName(b.name); setMethod(b.method); setProductUrl(b.productUrl ?? ''); setNotes(b.notes ?? '');
+      setExisting(b); setName(b.name); setMethod(b.method); setProductUrl(b.productUrl ?? ''); setNotes(b.notes ?? ''); setLever(b.manualLever);
     });
   }, [id, navigate]);
+
+  // Until you tick or untick it, guess from the name.
+  const leverShown = lever ?? looksLikeLever(name);
 
   const save = async () => {
     if (!name.trim()) return setError('Give it a name.');
     if (!method) return setError('Pick how it brews.');
     const newId = await saveBrewer({
       id, name: name.trim(), method, productUrl: productUrl.trim() || undefined, notes: notes.trim() || undefined, isActive: existing?.isActive ?? true,
+      manualLever: method === 'espresso' ? leverShown : undefined,
     });
     toast(existing ? 'Brewer updated' : 'Brewer added');
     navigate(returnTo(params.get('return'), 'brewer', newId) ?? '/kit', { replace: true });
@@ -171,6 +177,12 @@ export const BrewerForm = () => {
         <Field label="Brew method" hint={method ? METHODS[method].blurb : 'Decides which settings and profile stages you see.'}>
           <Segmented options={METHOD_ORDER.map((m) => ({ value: m, label: METHODS[m].label }))} value={method} onChange={(v) => v && setMethod(v)} />
         </Field>
+        {method === 'espresso' && (
+          <label className="row" style={{ cursor: 'pointer', alignItems: 'flex-start' }}>
+            <input type="checkbox" checked={leverShown} onChange={(e) => setLever(e.target.checked)} style={{ width: 20, height: 20, marginTop: 2 }} />
+            <span className="small">Manual lever, no boiler <span className="muted">(Flair, Robot and similar: needs preheating, and bArIsta will remind you)</span></span>
+          </label>
+        )}
         <More title="Link & notes" open={!!(existing?.productUrl || existing?.notes)}>
           <Field label="Product page" hint="Saved now; later the app can read specs from it."><TextInput value={productUrl} onChange={setProductUrl} type="url" inputMode="url" placeholder="https://" /></Field>
           <Field label="Notes"><textarea className="input" value={notes} onChange={(e) => setNotes(e.target.value)} /></Field>

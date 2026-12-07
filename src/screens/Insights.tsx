@@ -37,6 +37,7 @@ const SCOPES: { value: Scope; label: string }[] = [
 
 const cups = (n: number) => `${n} cup${n === 1 ? '' : 's'}`;
 
+/** Shown to the user as "The Daily Grind"; the code keeps the name Insights. */
 export const Insights = () => {
   const lookups = useLookups();
   const brews = useLiveQuery(() => db.brews.toArray(), []);
@@ -48,7 +49,7 @@ export const Insights = () => {
   const [dialMethod, setDialMethod] = useState<MethodKind | undefined>();
 
   const all = useMemo(() => (brews && out && lookups ? toCups(brews, out, lookups) : undefined), [brews, out, lookups]);
-  if (!all || !lookups) return <Page title="Insights" back>{null}</Page>;
+  if (!all || !lookups) return <Page title="The Daily Grind" back>{null}</Page>;
 
   const list = filterCups(all, scope, period === 'all' ? 'all' : (Number(period) as Period));
   const r = rated(list);
@@ -91,7 +92,7 @@ export const Insights = () => {
 
   if (all.length === 0) {
     return (
-      <Page title="Insights" back>
+      <Page title="The Daily Grind" back>
         <div style={{ marginTop: 8 }}>
           <Empty title="Nothing to analyse yet">
             <p>Log and rate a few brews (or café coffees) and patterns show up here: what you rate highest, how you are improving, and where your sweet spot is.</p>
@@ -103,7 +104,7 @@ export const Insights = () => {
   }
 
   return (
-    <Page title="Insights" back>
+    <Page title="The Daily Grind" back>
       {filters}
 
       <div className="card stat-grid" style={{ marginTop: 14 }}>

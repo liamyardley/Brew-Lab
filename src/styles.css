@@ -409,3 +409,11 @@ details.cafe-card > summary .chev { transition: transform 0.15s; color: var(--mu
 .map-swatch { width: 14px; height: 14px; border-radius: 4px; flex: none; border: 1px solid var(--line); }
 .map-key { display: inline-block; width: 10px; height: 10px; border-radius: 50%; background: var(--graph); border: 2px solid var(--surface); box-shadow: 0 0 0 1px var(--graph); }
 .map-key.other { width: 7px; height: 7px; background: var(--surface); border: 1.2px solid var(--muted); box-shadow: none; }
+
+/* ---- bArIsta tip line ---- */
+.tip-line { display: flex; align-items: flex-start; gap: 10px; padding: 10px 6px 10px 12px; border-radius: var(--radius-sm);
+  background: var(--accent-soft); border: 1px solid color-mix(in srgb, var(--accent) 25%, transparent); }
+.tip-mark { font-size: 1.1rem; line-height: 1.3; }
+.tip-text { flex: 1; min-width: 0; line-height: 1.45; }
+.tip-who { font-weight: 700; color: var(--accent); margin-right: 2px; }
+.tip-line .icon-btn { margin-top: -4px; }

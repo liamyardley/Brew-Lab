@@ -5,6 +5,7 @@ import { BackupError, backupFileName, exportAll, importAll, importKit, isKitDoc,
 import { Page, Section, useToast } from '../components/ui';
 import { Icon } from '../components/Icon';
 import { DriveBackupCard } from '../components/DriveBackup';
+import { loadHistory, saveHistory } from '../lib/tips';
 
 export const Settings = () => {
   const toast = useToast();
@@ -12,6 +13,11 @@ export const Settings = () => {
   const kitRef = useRef<HTMLInputElement>(null);
   const [persisted, setPersisted] = useState<boolean | null>(null);
   const [busy, setBusy] = useState(false);
+  const [tipsOn, setTipsOn] = useState(() => loadHistory().enabled);
+  const toggleTips = (on: boolean) => {
+    saveHistory({ ...loadHistory(), enabled: on });
+    setTipsOn(on);
+  };
   const counts = useLiveQuery(async () => ({
     brews: await db.brews.count(),
     beans: await db.beans.count(),
@@ -81,6 +87,18 @@ export const Settings = () => {
     <Page title="Settings" back>
       <Section title="Google Drive">
         <DriveBackupCard />
+      </Section>
+
+      <Section title="bArIsta">
+        <div className="card stack">
+          <label className="row" style={{ cursor: 'pointer', alignItems: 'flex-start' }}>
+            <input type="checkbox" checked={tipsOn} onChange={(e) => toggleTips(e.target.checked)} style={{ width: 20, height: 20, marginTop: 2 }} />
+            <span className="small">
+              <span className="strong">Brew tips</span>
+              <span className="muted"> · one short line on the new brew screen now and then: freshness, last time’s result, technique and coffee facts. Works offline.</span>
+            </span>
+          </label>
+        </div>
       </Section>
 
       <Section title="Backup file">

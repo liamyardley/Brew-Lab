@@ -15,6 +15,7 @@ import { brewNumbers } from '../components/shared';
 import { Icon } from '../components/Icon';
 import { TastingEditor } from '../components/Tasting';
 import { DrinkEditor, emptyDrink } from '../components/Drink';
+import { TipLine } from '../components/TipLine';
 
 interface Draft {
   method: MethodKind;
@@ -285,6 +286,7 @@ export const BrewForm = () => {
             </Link>
           )}
         </Field>
+        {!editId && <TipLine beanId={draft.beanId} method={method} brewerId={draft.brewerId} grinderId={draft.grinderId} />}
       </div>
 
       {/* ---- Grind -------------------------------------------------------- */}

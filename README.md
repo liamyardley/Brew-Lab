@@ -24,6 +24,7 @@ The build uses relative paths and hash routing, so `dist/` works from any sub-pa
 | Café tastings: drink picks, map links, per-café summaries | `src/lib/cafe.ts` |
 | Analytics: rankings, trends, dial-in, sweet spot | `src/lib/insights.ts` |
 | Coffee countries, spellings and regions | `src/lib/origins.ts` |
+| bArIsta's brew tips (rules, rest periods, choosing one) and coffee facts | `src/lib/tips.ts`, `src/lib/facts.ts` |
 | Bean map counts per country and region | `src/lib/beanMap.ts` |
 | Map shapes, drawn once by `npm run build:map` (run it after changing `origins.ts`) | `scripts/build-bean-map.ts` → `src/data/bean-map.json` |
 | Brew profiles: stage types, slider ranges, built-in presets, graph maths | `src/lib/profiles.ts` |
@@ -44,6 +45,7 @@ The build uses relative paths and hash routing, so `dist/` works from any sub-pa
 2. **Tasting and drinks** (done): half-star rating, a "what went wrong" tag with a hint for next time, food-anchored balance sliders, "did you taste?" chips and a three-ring flavour wheel. Notes you find are remembered on the bean. Optional drink layer with saved recipes.
 3. **Google Drive backup** (done, needs a client ID; see [DRIVE_SETUP.md](DRIVE_SETUP.md)): connect, back up, restore, auto-backup after changes, a home-screen reminder, and a guard that stops an empty device overwriting a fuller backup.
 4. **Tasting out** (done): log a coffee at a café (café, optional location, drink, bean details, the same tasting). Shows in History under **Out** and on a Cafés page. A bean you liked can go on a **To buy** list.
-5. **Insights** (done): rating over time, what you rate highest (origin, process, roast, roaster, bean, brewer, café, drink), what your favourite cups have in common, dial-in charts with your sweet spot per method, common misses, and the flavours you find.
-6. **Bean map and top cafés** (done): coffee-belt countries shaded by how many of your beans (or cups) came from each, scaled to your most-bought country. Tap a country for its regions as pins. Your top 5 cafés by cups logged, on the Cafés page and in Insights.
-7. **bArIsta (LLM features):** brew and dial-in advice from your own kit and log, new drink recipes, bean label scanning. Planned on Gemma 4 through a hosted API such as OpenRouter.
+5. **The Daily Grind** (stats, done; the code calls it Insights): rating over time, what you rate highest (origin, process, roast, roaster, bean, brewer, café, drink), what your favourite cups have in common, dial-in charts with your sweet spot per method, common misses, and the flavours you find.
+6. **Bean map and top cafés** (done): coffee-belt countries shaded by how many of your beans (or cups) came from each, scaled to your most-bought country. Tap a country for its regions as pins. Your top 5 cafés by cups logged, on the Cafés page and in The Daily Grind.
+7. **bArIsta offline** (tips done, badges next): one quiet tip on the new brew screen from rules over your log (freshness, last time's result, technique, exploring, care) and coffee facts for every origin. Plan and full lists in [docs/BARISTA_PLAN.md](docs/BARISTA_PLAN.md). Next: the "Bean There, Done That" badges page.
+8. **bArIsta (LLM features):** brew and dial-in advice from your own kit and log, new drink recipes, bean label scanning. Planned on Gemma 4 through a hosted API such as OpenRouter.

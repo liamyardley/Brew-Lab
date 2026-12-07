@@ -33,6 +33,8 @@ export interface Brewer {
   id: string;
   name: string;
   method: MethodKind;
+  /** A lever or other machine with no boiler, which needs preheating (Flair, Robot…). */
+  manualLever?: boolean;
   productUrl?: string;
   notes?: string;
   isActive: boolean;

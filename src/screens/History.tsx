@@ -55,7 +55,7 @@ export const History = () => {
       title="History"
       actions={<>
         <Link to="/cafes" className="icon-btn" aria-label="Cafés"><Icon name="cafe" /></Link>
-        <Link to="/insights" className="icon-btn" aria-label="Insights"><Icon name="chart" /></Link>
+        <Link to="/insights" className="icon-btn" aria-label="The Daily Grind (your stats)"><Icon name="chart" /></Link>
       </>}
     >
       <div style={{ marginTop: 6 }}>
