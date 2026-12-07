@@ -127,12 +127,35 @@ export interface Brew {
   tasting?: Tasting;
   /** Optional second layer: what was added to the coffee to make a drink. */
   drink?: DrinkAssembly;
+  /** bArIsta's dial-in advice for next time, kept so it isn't asked (and paid for) twice. */
+  advice?: BaristaAdvice;
   brewedAt: string;
   createdAt: string;
   updatedAt: string;
 }
 
 export type Bottleneck = 'spot_on' | 'too_sour' | 'too_bitter' | 'too_weak' | 'too_heavy';
+
+/** Settings bArIsta suggests for the next brew; anything left out stays the same. */
+export interface NextSettings {
+  doseG?: number;
+  outG?: number;
+  grindSetting?: number;
+  waterTempC?: number;
+}
+
+export interface BaristaAdvice {
+  /** The one change to make (two at most). */
+  change: string;
+  why: string;
+  /** What should taste different. */
+  expect: string;
+  /** A technique question, e.g. about puck prep. */
+  alsoCheck?: string;
+  next: NextSettings;
+  at: string;
+  cost?: number;
+}
 
 export interface Tasting {
   /** Tier 1: 0.5–5 in half steps. */

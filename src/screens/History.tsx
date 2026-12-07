@@ -12,6 +12,7 @@ import { Empty, Page, Section, Segmented, useToast } from '../components/ui';
 import { BrewRow, CafeRow, StagesSummary, useLookups } from '../components/shared';
 import { ProfileGraph } from '../components/ProfileGraph';
 import { Icon } from '../components/Icon';
+import { DialInCard } from '../components/BrewAdvice';
 
 const PAGE = 40;
 
@@ -149,6 +150,8 @@ export const BrewDetail = () => {
           <AutoSaveTasting key={brew.id} initial={brew.tasting} save={(t) => saveTasting(brew.id, t)} bean={bean} compare={beanAverage} />
         </div>
       </Section>
+
+      <div style={{ marginTop: 12 }}><DialInCard brew={brew} /></div>
 
       <Link to={`/brew/form?from=${brew.id}`} className="btn primary big block" style={{ marginTop: 14 }}>
         <Icon name="repeat" /> Brew again

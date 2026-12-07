@@ -27,6 +27,8 @@ export interface AiRequest {
   schema?: { name: string; schema: object };
   /** Search the web first (OpenRouter's web plugin, Exa). */
   web?: boolean;
+  /** Let the model think before answering (the thinking isn't sent back). */
+  think?: boolean;
   maxTokens?: number;
 }
 
@@ -57,6 +59,7 @@ export const askAi = async (req: AiRequest, fetcher: typeof fetch = fetch): Prom
       temperature: 0.2,
       ...(req.schema && strict ? { response_format: { type: 'json_schema', json_schema: { name: req.schema.name, strict: true, schema: req.schema.schema } } } : {}),
       ...(req.web ? { plugins: [{ id: 'web', engine: 'exa', max_results: 5 }] } : {}),
+      ...(req.think ? { reasoning: { enabled: true, exclude: true } } : {}),
       provider: { data_collection: 'deny', ...(req.schema && strict ? { require_parameters: true } : {}) },
       usage: { include: true },
     };

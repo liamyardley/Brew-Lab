@@ -2,7 +2,7 @@
 // the functions here so bean weights stay consistent with the brew log.
 
 import Dexie, { type EntityTable } from 'dexie';
-import type { Bean, Brew, Brewer, CafeTasting, DrinkRecipe, Grinder, MethodKind, Profile, Tasting } from './types';
+import type { BaristaAdvice, Bean, Brew, Brewer, CafeTasting, DrinkRecipe, Grinder, MethodKind, Profile, Tasting } from './types';
 import { mergeNotes, normaliseDrink, normaliseTasting } from './tasting';
 import { BUILT_IN_PROFILES } from './profiles';
 import { normaliseCountry } from './origins';
@@ -185,6 +185,8 @@ export const saveBrew = async (input: BrewInput): Promise<string> =>
       ...input,
       tasting,
       drink: normaliseDrink(input.drink),
+      // Editing a brew keeps bArIsta's advice for it.
+      advice: input.advice ?? existing?.advice,
       id,
       createdAt: existing?.createdAt ?? now,
       updatedAt: now,
@@ -208,6 +210,9 @@ const discoverNotes = async (beanId: string, notes: string[]) => {
     await db.beans.update(beanId, { discoveredNotes: merged, updatedAt: nowIso() });
   }
 };
+
+/** Keep bArIsta's dial-in advice with the brew it was about. */
+export const saveAdvice = (brewId: string, advice: BaristaAdvice) => db.brews.update(brewId, { advice, updatedAt: nowIso() });
 
 /** Update only the tasting of a brew (used by the quick rating on the brew page). */
 export const saveTasting = async (brewId: string, tasting: Tasting) =>

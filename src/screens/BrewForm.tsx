@@ -16,6 +16,7 @@ import { Icon } from '../components/Icon';
 import { TastingEditor } from '../components/Tasting';
 import { DrinkEditor, emptyDrink } from '../components/Drink';
 import { TipLine } from '../components/TipLine';
+import { StartingRecipeCard } from '../components/BrewAdvice';
 
 interface Draft {
   method: MethodKind;
@@ -138,6 +139,10 @@ export const BrewForm = () => {
         const v = params.get(key);
         if (v) d = { ...d, [`${key}Id`]: v };
       }
+      // bArIsta's "Brew again with this": suggested numbers on top of the old brew.
+      const n = (k: string) => { const v = Number(params.get(k)); return params.get(k) !== null && Number.isFinite(v) && v > 0 ? v : undefined; };
+      const nudge = { doseG: n('dose'), outG: n('out'), grindSetting: n('grind'), waterTempC: n('temp') };
+      for (const [k, v] of Object.entries(nudge)) if (v !== undefined) d = { ...d, [k]: v };
       if (!cancelled) {
         setDraft(d);
         setSourceId(src);
@@ -287,6 +292,22 @@ export const BrewForm = () => {
           )}
         </Field>
         {!editId && <TipLine beanId={draft.beanId} method={method} brewerId={draft.brewerId} grinderId={draft.grinderId} />}
+        {!editId && (
+          <StartingRecipeCard
+            method={method} beanId={draft.beanId} brewerId={draft.brewerId} grinderId={draft.grinderId}
+            onUse={(r) => {
+              const p = r.profile ? profiles.find((x) => x.name === r.profile) : undefined;
+              set({
+                ...(r.doseG !== undefined ? { doseG: r.doseG } : {}),
+                ...(r.outG !== undefined ? { outG: r.outG } : {}),
+                ...(r.grindSetting !== undefined && draft.grinderId ? { grindSetting: r.grindSetting } : {}),
+                ...(r.waterTempC !== undefined && meta.defaults.waterTempC !== undefined ? { waterTempC: r.waterTempC } : {}),
+                ...(p ? { profileId: p.id, profileName: p.name, stages: cloneStages(p.stages) } : {}),
+              });
+              toast('bArIsta’s recipe filled in');
+            }}
+          />
+        )}
       </div>
 
       {/* ---- Grind -------------------------------------------------------- */}

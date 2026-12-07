@@ -192,6 +192,31 @@ Confirmed on OpenRouter (December 2026): `google/gemma-4-26b-a4b-it` takes
 image input, 15 of 16 providers support structured outputs and reasoning,
 and browser calls are allowed (CORS `*`).
 
+### Built: starting recipe and dial-in help (December 2026)
+
+In `src/lib/advice.ts` and `src/components/BrewAdvice.tsx`, using the shared
+persona above word for word, with thinking on (`reasoning: { enabled: true,
+exclude: true }`) and strict JSON.
+
+- **Context sent:** method; kit (brewer, and "manual lever, needs
+  preheating" if ticked; grinder with its scale and "lower is finer"); the
+  bean (origin, process, varietal, roast, days off roast, notes); up to 5
+  earlier brews of this bean with this method (numbers, profile, rating,
+  "what went wrong", taste profile, notes); your 3 best brews of other
+  beans with this method; and your profiles for the method, by name.
+- **Starting recipe:** on a new brew once a bean and brewer are picked.
+  Returns dose, out, grind (snapped to your grinder's steps), temperature,
+  target time, one of *your* profiles by exact name, a technique line and
+  why. **Use this** fills the form; the target time is shown, not filled,
+  as shot time is measured.
+- **Dial-in help:** on a brew's page once it's rated or tagged. Returns
+  the change, why, what to expect, an optional technique question, and the
+  next settings. Saved on the brew (`brew.advice`, kept when the brew is
+  edited), so it's never paid for twice. **Brew again with this** opens a new
+  brew with those settings (`/brew/form?from=…&dose=…&out=…&grind=…&temp=…`).
+  **Ask again** replaces it.
+- Numbers outside sane ranges per method are dropped rather than used.
+
 ## 5. Build order
 
 1. Settings: key, model, credit-limit reminder, a "Test connection" button.
