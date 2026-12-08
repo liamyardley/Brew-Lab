@@ -35,7 +35,7 @@ export class DriveError extends Error {
 export const isAuthError = (e: unknown) => e instanceof DriveError && (e.problem === 'expired' || e.problem === 'scope');
 
 export const SCOPE_MESSAGE =
-  'BrewLab was not given access to its Google Drive folder. Connect again and tick the box that lets BrewLab see and manage its own configuration data in your Google Drive.';
+  'BrewTheory was not given access to its Google Drive folder. Connect again and tick the box that lets BrewTheory see and manage its own configuration data in your Google Drive.';
 
 type Fetch = (input: string, init?: RequestInit) => Promise<Response>;
 let doFetch: Fetch = (input, init) => fetch(input, init);
@@ -151,7 +151,7 @@ export const restoreFromDrive = async (token: string): Promise<ImportSummary | n
   return importAll(await res.json());
 };
 
-/** Remove everything BrewLab has put in the user's Drive. Returns how many files went. */
+/** Remove everything BrewTheory has put in the user's Drive. Returns how many files went. */
 export const deleteDriveBackup = async (token: string): Promise<number> => {
   const res = await check(
     await doFetch(`${API}/files?spaces=appDataFolder&fields=files(id)&pageSize=100`, { headers: auth(token) }),

@@ -28,16 +28,23 @@ export const Home = () => {
       <Link to="/settings" className="icon-btn" aria-label="Settings"><Icon name="settings" /></Link>
     </>
   );
-  if (!brews || !counts || !activeBeans || !lookups) return <Page title="BrewLab" actions={settings}>{null}</Page>;
+  if (!brews || !counts || !activeBeans || !lookups) return <Page title="BrewTheory" actions={settings}>{null}</Page>;
 
   const setupDone = counts.beans > 0 && counts.brewers > 0;
 
   return (
-    <Page title="BrewLab" actions={settings}>
+    <Page title="BrewTheory" actions={settings}>
       {!setupDone && brews.length === 0 && (
         <div className="card stack" style={{ marginTop: 8 }}>
-          <div className="strong" style={{ fontSize: '1.1rem' }}>Welcome</div>
-          <div className="small muted">Three quick things and you are ready to log. Everything else is optional.</div>
+          <div className="strong" style={{ fontSize: '1.1rem' }}>Welcome to BrewTheory</div>
+          <div className="small">
+            A private coffee log: your brews, beans and café cups, how they tasted, and what to change next time.
+            It all stays on this phone; no account needed.
+          </div>
+          <div className="small muted">
+            Optional extras: Google Drive backup, and bArIsta’s AI with your own key (<Link to="/help/ai">what’s that?</Link>).
+            Three quick things and you’re ready:
+          </div>
           <div className="list">
             <SetupStep done={counts.beans > 0} to="/beans/new" label="Add the beans you are brewing" />
             <SetupStep done={counts.brewers > 0} to="/kit/brewer/new" label="Add a brewer (machine, V60, Chemex…)" />

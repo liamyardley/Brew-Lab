@@ -25,7 +25,7 @@ export const BeanScan = <D extends BeanDraftLike>({ draft, setDraft, isNew, onFi
   if (!key) {
     return (
       <div className="small muted">
-        📷 bArIsta can fill this in from a photo of the bag. <Link to="/settings">Add an AI key in Settings</Link>.
+        📷 bArIsta can fill this in from a photo of the bag. <Link to="/help/ai">Set up bArIsta’s AI</Link>.
       </div>
     );
   }

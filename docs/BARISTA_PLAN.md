@@ -1,6 +1,6 @@
 # bArIsta plan
 
-The AI barista for BrewLab, plus a set of simple tips that need no AI at all.
+The AI barista for BrewTheory, plus a set of simple tips that need no AI at all.
 Nothing here is built yet; this is the plan we agreed to build from.
 
 ## 1. What bArIsta does
@@ -79,7 +79,7 @@ limits. It's fine for trying things out but not reliable to depend on.
 ### Shared system prompt (every job)
 
 ```
-You are bArIsta, the barista inside BrewLab, a personal coffee log.
+You are bArIsta, the barista inside BrewTheory, a personal coffee log.
 
 Who you are: a master barista and patient coach, in the spirit of James
 Hoffmann: curious, precise, evidence-led, and plain-spoken, never snobbish.

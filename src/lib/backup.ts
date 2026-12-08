@@ -42,9 +42,9 @@ const isArr = (v: unknown): v is unknown[] => Array.isArray(v);
 
 /** Check a parsed document is one of ours before anything is overwritten. */
 export const validateBackup = (raw: unknown): BackupDoc => {
-  if (!raw || typeof raw !== 'object') throw new BackupError('That file is not a BrewLab backup.');
+  if (!raw || typeof raw !== 'object') throw new BackupError('That file is not a BrewTheory backup.');
   const doc = raw as Partial<BackupDoc>;
-  if (doc.format !== BACKUP_FORMAT) throw new BackupError('That file is not a BrewLab backup.');
+  if (doc.format !== BACKUP_FORMAT) throw new BackupError('That file is not a BrewTheory backup.');
   if (typeof doc.version !== 'number' || doc.version > BACKUP_VERSION) {
     throw new BackupError('This backup was made by a newer version of the app. Update the app and try again.');
   }
@@ -90,7 +90,8 @@ export const wipeAll = async () => {
   });
 };
 
-export const backupFileName = (d = new Date()) => `brewlab-${d.toISOString().slice(0, 10)}.json`;
+// The file name is only a label; importing reads the contents, so old "brewlab-" files still work.
+export const backupFileName = (d = new Date()) => `brewtheory-${d.toISOString().slice(0, 10)}.json`;
 
 // ---------------------------------------------------------------------------
 // Kit files: equipment, profiles and drinks to ADD to what is already here
@@ -123,7 +124,7 @@ const sameName = (a: string, b: string) => a.toLowerCase().replace(/[^a-z0-9]/g,
  * keeping its id so brews that use it stay linked.
  */
 export const importKit = async (raw: unknown): Promise<KitSummary> => {
-  if (!isKitDoc(raw)) throw new BackupError('That file is not a BrewLab kit.');
+  if (!isKitDoc(raw)) throw new BackupError('That file is not a BrewTheory kit.');
   const now = nowIso();
   const merge = <T extends { id: string; name: string; createdAt?: string; updatedAt?: string }>(incoming: T[], existing: T[], match: (a: T, b: T) => boolean): T[] =>
     incoming.map((item) => {

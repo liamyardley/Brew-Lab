@@ -65,7 +65,7 @@ describe('the OpenRouter key', () => {
   });
 
   it('reports the limit left, or a clear error', async () => {
-    const ok = await checkKey(FAKE, reply(200, { data: { label: 'BrewLab', usage: 0.25, limit: 2, limit_remaining: 1.75 } }));
+    const ok = await checkKey(FAKE, reply(200, { data: { label: 'BrewTheory', usage: 0.25, limit: 2, limit_remaining: 1.75 } }));
     expect(ok).toMatchObject({ limit: 2, remaining: 1.75, usage: 0.25 });
     await expect(checkKey(FAKE, reply(401, { error: { message: 'No auth' } }))).rejects.toThrow(/did not accept/);
   });

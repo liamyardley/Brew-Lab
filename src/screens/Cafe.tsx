@@ -132,7 +132,7 @@ export const CafeForm = () => {
       },
       (e) => {
         setLocating(false);
-        setError(e.code === e.PERMISSION_DENIED ? 'Location is blocked for BrewLab. Allow it in the browser settings, or skip it.' : 'Could not get your location. Try again, or skip it.');
+        setError(e.code === e.PERMISSION_DENIED ? 'Location is blocked for BrewTheory. Allow it in the browser settings, or skip it.' : 'Could not get your location. Try again, or skip it.');
       },
       { enableHighAccuracy: true, timeout: 15000, maximumAge: 60000 },
     );

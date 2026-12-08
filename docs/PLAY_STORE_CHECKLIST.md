@@ -1,0 +1,260 @@
+# Getting BrewTheory on the Play Store
+
+The plan: friends and family first (who also count as the closed test Google
+requires), then an open invitation to coffee lovers on Reddit. Everything is run
+from one dedicated email. No company until there's money involved.
+
+Tick items off as you go (`- [x]`). Items marked **(me)** are code or build
+work I can do; the rest need you, your accounts or your cards.
+
+---
+
+## 0. Decide first (these are hard to change later)
+
+- [x] **App name: BrewTheory** (December 2026). "BrewLab" was taken on the
+      Play Store by two coffee apps. Checked: no app called BrewTheory; a
+      London coffee roaster called Brew Theory exists (company registered
+      September 2026, `brewtheory.coffee`). Accepted, as it's a café/roaster,
+      not an app. Store title: **BrewTheory: Coffee Journal**, one word, to
+      set it apart.
+  - [ ] Optional: a quick UK IPO trademark search for "Brew Theory", to see
+        whether the roaster has registered it, and in which classes.
+  - [x] **(me)** Renamed in the app, its install details and the docs. Internal
+        names (database, storage keys, Drive backup file) stay `brewlab`, so
+        existing data and backups still work.
+  - [ ] Google Cloud → OAuth consent screen: change the app name to BrewTheory.
+- [ ] **Domain.** `brewtheory.app` looked free in December 2026 (`.com` and
+      `.coffee` are taken). Prefer `.app` over `.xyz`: it always uses HTTPS
+      (which the Play Store wrapper needs), looks more trustworthy in a
+      store listing, and `.xyz` is often associated with spam. Check the
+      **renewal** price, not just the first-year deal.
+- [ ] **Package name**, built from the domain backwards, e.g.
+      `app.brewtheory.twa`. It can **never** be changed once published.
+- [ ] **AI for the public launch.** Recommended: bArIsta's AI stays "bring your
+      own OpenRouter key" (hidden until a key is added). Everything else is
+      free and works offline. Paid AI comes later (section 9).
+
+## 1. One email for everything
+
+- [ ] Create a dedicated Google account for BrewTheory, e.g.
+      `brewtheory.app@gmail.com` (or similar). Use a strong password and 2-step verification
+      (an authenticator app or passkey, not SMS only).
+- [ ] Save its recovery codes somewhere safe, offline.
+- [ ] Use this account for:
+  - [ ] Google Play Console (the developer account)
+  - [ ] Google Cloud (the Drive sign-in project): add it as **Owner** of
+        the existing project, so it isn't tied to your personal account
+  - [ ] the domain registrar
+  - [ ] OpenRouter, if the app ever pays for AI itself (section 9)
+  - [ ] the support address shown on the store listing (it's public)
+- [ ] Optional, once the domain exists: forward `hello@` and `support@` on
+      the domain to this Gmail (free with Cloudflare Email Routing or most
+      registrars), so the public address looks like the app's own.
+- [ ] Keep the GitHub repo on your account for now; a GitHub organisation
+      can come later if others ever help.
+
+## 2. Domain and a one-page site
+
+- [ ] Buy the domain with the BrewTheory email.
+- [ ] Point it at GitHub Pages (custom domain on the repo, HTTPS on).
+      Hosting stays free. **(me)**: update the build so it serves from the
+      domain root instead of `/Brew-Lab/`.
+- [ ] Add the new address in Google Cloud → OAuth client →
+      **Authorised JavaScript origins**, or Drive sign-in will stop working.
+- [ ] **(me)** A simple home page: what BrewTheory is, screenshots, "Get it on
+      Google Play" and "Use it in your browser" (for iPhone users and
+      Reddit readers without Android).
+- [x] **(me)** Privacy policy written, in the app at `#/privacy` (done
+      December 2026; reachable from Settings → About).
+- [ ] **(me)** The same privacy policy as a plain page on the website
+      (Google Play and Google's sign-in want a normal web address). It says:
+  - your coffee log stays on your device
+  - Google Drive backup is optional and goes to a private app folder in *your* Drive
+  - bArIsta's AI is optional; with it on, coffee details and bag photos go to
+    OpenRouter and the AI providers it uses
+  - there are no ads, no analytics and no tracking
+  - how to delete everything (Settings → Delete everything; Delete Drive backup)
+  - the contact email
+- [ ] **(me)** `/.well-known/assetlinks.json` on the domain (proves the
+      app and site belong together; filled in at step 4).
+
+## 3. Get the app ready for strangers
+
+- [x] **(me)** First-run welcome that explains the app in two lines and
+      what's optional (Drive, AI).
+- [x] **(me)** bArIsta's AI buttons stay hidden until a key is added; hints
+      link to a "Setting up bArIsta's AI" help page (`#/help/ai`).
+- [x] **(me)** A "Report this answer" link on starting recipes and dial-in
+      help. Google Play's policy on AI-generated content expects a way to
+      flag bad output. It emails the support address with the answer.
+- [x] **(me)** "Send feedback" in Settings → About (opens an email to support).
+- [x] **(me)** An About page: version, privacy policy, AI help, credits
+      (flavour wheel licence, Natural Earth, Gemma via OpenRouter).
+- [ ] **Set the support address** once the BrewTheory email exists: put it in
+      `SUPPORT_EMAIL` in `src/config.ts` (or `VITE_SUPPORT_EMAIL` in
+      `.env.local`). Until then, Send feedback and Report this answer stay
+      hidden. Use BrewTheory's address only, never a personal one: it's public.
+- [ ] **Flavour wheel licence, before the public launch:** CC BY-NC-ND 4.0
+      is non-commercial *and* "no derivatives", and BrewTheory reshapes the
+      wheel into its own picker. Email the SCA from the BrewTheory address to
+      ask whether a free app may use it like this. If not, **(me)** write an
+      original flavour list.
+- [ ] **(me)** Bump the version to 1.0.0 for the first store release
+      (it's 0.1.0 now; shown in Settings and About).
+- [ ] Check the 14 † facts in `docs/BARISTA_PLAN.md` (currently left out).
+- [x] Check nothing personal is in the repo: the `personal/` folder stays
+      gitignored and no keys are in the history (both checked December 2026;
+      re-check just before launch).
+- [ ] Google Drive sign-in for the public:
+  - [ ] OAuth consent screen: app name, logo, home page and privacy policy
+        on the new domain, support email = the BrewTheory email.
+  - [ ] Closed test (step 6): leave it in **Testing** and add each tester's
+        Google email as a test user (limit 100).
+  - [ ] Before the Reddit launch: switch to **In production**, and complete
+        any verification Google asks for. BrewTheory only uses `drive.appdata`,
+        the narrowest Drive scope.
+
+## 4. Wrap it for Android (Trusted Web Activity)
+
+- [ ] **(me)** Generate the Android project with Bubblewrap (or PWABuilder)
+      from the live manifest; set the package name from step 0.
+- [ ] **(me)** Build a signed app bundle (`.aab`).
+- [ ] Keep the **upload key** and its password safe, and back them up somewhere
+      other than this computer. Let Google hold the real signing key
+      (Play App Signing).
+- [ ] **(me)** Put both SHA-256 fingerprints (upload key and Google's
+      signing key) in `assetlinks.json`, then check it with Google's
+      Asset Links tool. If this is wrong, the app shows a browser bar.
+- [ ] Install on your phone and check: no browser bar, works offline,
+      camera scan works, Drive sign-in works **inside the installed app**.
+      (Google's sign-in pop-up opens in a Chrome tab and returns to the app,
+      which is allowed in a Trusted Web Activity, unlike a plain WebView.)
+- [ ] Alternative to Bubblewrap: [PWABuilder.com](https://www.pwabuilder.com/)
+      takes the live URL and produces the `.aab`, a signing key and
+      `assetlinks.json`. Either works; keep whatever key it makes very safe.
+
+## 5. Google Play Console
+
+- [ ] Sign up with the BrewTheory email as a **personal** account ($25, once).
+      Verify identity (photo ID, and proof of address may be asked for) and
+      contact details. Allow a few working days for verification.
+  - Note: your legal name is shown as the developer. A personal account
+    that sells things must also show an address; not an issue while free.
+- [ ] Create the app: name, default language (English UK), app, free.
+- [ ] Store listing:
+  - [ ] Short description (up to 80 characters)
+  - [ ] Full description (up to 4,000)
+  - [ ] Icon 512 × 512 **(me)**
+  - [ ] Feature graphic 1024 × 500 **(me)**
+  - [ ] Phone screenshots, at least 2 (aim for 6: home, brew, taste, map,
+        badges, The Daily Grind), portrait, e.g. 1080 × 1920 **(me)**
+  - [ ] Category: Food & Drink. Contact email, website, privacy policy URL.
+- [ ] App content ("Set up your app" on the dashboard; every item must be
+      done before even a closed test can be published):
+  - [ ] Privacy policy URL (needed for closed testing too)
+  - [ ] Data safety form. Draft answers **(me)**; you check and submit.
+        Nothing is collected by you: there's no account or server. Your log
+        stays on the phone, Drive backup goes to the user's own Drive, and AI
+        requests (only when the user adds their own key) send coffee data and
+        photos to OpenRouter. Data in transit is encrypted (HTTPS). Deletion:
+        Settings → Delete everything, and Delete Drive backup.
+  - [ ] Ads: none
+  - [ ] Content rating questionnaire (food and drink, no violence or gambling:
+        should come out as suitable for everyone)
+  - [ ] Target audience: 18 and over (it's about caffeine, and it avoids
+        children's privacy requirements)
+  - [ ] App access: **all functionality is available without special access**
+        (there's no login). Note for reviewers that bArIsta's AI is optional
+        and needs the user's own OpenRouter key.
+  - [ ] News app: no. Government app: no. Financial features: none.
+        Health app: no (it's a coffee log, not a health tracker).
+
+## 6. Closed test: friends and family (required)
+
+Google requires new personal accounts to run a closed test with **at least
+12 testers, opted in for at least 14 days in a row**, before you can apply
+for production. Internal testing doesn't count.
+
+- [ ] Collect 15–18 testers' Google account emails (spares in case people
+      drop out). They need Android phones. Friends and family first; a few
+      Reddit volunteers can make up the numbers.
+- [ ] Make a Google Group for them with the BrewTheory account (e.g.
+      `brewtheory-testers@googlegroups.com`, invited members only) and add
+      their Play Store email addresses. Easier than editing a list in the
+      Console.
+- [ ] Closed testing → manage track: countries (UK, or everywhere if
+      friends live abroad), testers = the Google Group. Copy the
+      **join on the web** link.
+- [ ] Create a release on the track: upload the `.aab`, let Google manage
+      the signing key, short release notes. Then Publishing overview →
+      **Send changes for review**. Google's review of a test build
+      typically takes a few days.
+- [ ] Once it shows **Available to selected testers**, send everyone the
+      link with these exact steps: open it **on your Android phone**, signed
+      into the same Google account you gave me, tap **Become a tester**,
+      then **Download it on Google Play**. Keep it installed for at least
+      two weeks.
+- [ ] Check the Console dashboard: it shows how many testers have opted in
+      and the day count. **The 14 days only count while 12 or more are
+      opted in.**
+- [ ] A loose plan for the fortnight:
+  - Days 1–2: log a brew or two, try Drive backup, check it looks right on
+    their phone.
+  - Days 5–7: ask for feedback (form or reply-to email): what confused
+    them, what's missing, anything broken.
+  - Days 8–10: push at least one update with fixes from their feedback.
+  - Days 12–14: a quick nudge so everyone opens it again.
+- [ ] **Keep a short log as you go:** how you recruited, what testers did,
+      the feedback, and what you changed. Google's production questions
+      ask exactly this.
+- [ ] After 14+ days: **Apply for production** unlocks on the dashboard.
+      Answer its questions (about the test, the feedback and fixes, who the
+      app is for) from your log. Review typically takes up to a week. Then
+      promote the release to Production.
+
+## 7. Launch on Reddit
+
+- [ ] Read the rules of each subreddit (e.g. r/Coffee, r/espresso,
+      r/pourover). Many limit self-promotion or want mods asked first.
+      Message the mods if unsure.
+- [ ] Write the post as a maker, not an ad: why you built it, what's free,
+      what's private (no accounts, no tracking), a few screenshots, and
+      that iPhone users can use it in the browser.
+- [ ] Links: Play Store listing and the website.
+- [ ] Be around for the first few hours to answer questions.
+- [ ] Have a way to collect feedback and bugs (support email, or a simple
+      GitHub issues link if you're happy for that to be public).
+- [ ] Watch: Play Console crashes/ANRs, reviews, Drive sign-in errors.
+
+## 8. Keeping it running
+
+- [ ] Each release: bump the version, run tests, build, check on a phone,
+      then upload (web updates go live on their own; the Android wrapper
+      only needs a new bundle when its own settings change).
+- [ ] Answer reviews, especially early ones.
+- [ ] Renew the domain (turn on auto-renew).
+- [ ] Back up the upload key and BrewTheory account recovery codes yearly.
+
+## 9. Later, if it takes off (don't do yet)
+
+- [ ] Register as a sole trader with HMRC once there's income; a limited
+      company only when the income justifies the paperwork.
+- [ ] Switch to (or add) a Play **organisation** account. That needs a
+      D-U-N-S number (free) and a registered business. Apps can be
+      transferred between developer accounts.
+- [ ] Paid bArIsta (around $10–15 a year, AI capped at about $0.50 a month
+      per user): a small server that gives each paying user their own capped
+      OpenRouter key, plus a payment provider that handles VAT (e.g. Paddle
+      or Lemon Squeezy), or Google Play Billing.
+- [ ] **Flavour wheel licence:** before charging, get the SCA's permission or
+      replace it with an original flavour list (its licence forbids
+      commercial use).
+- [ ] An iPhone app (App Store: $99 a year), or keep iPhone users on the
+      web version.
+
+---
+
+**Sources:** Google Play Console Help, [testing requirements for new personal
+developer accounts](https://support.google.com/googleplay/android-developer/answer/14151465);
+Chrome for Developers, [Trusted Web Activity quick start](https://developer.chrome.com/docs/android/trusted-web-activity/quick-start)
+and [Android concepts for web developers](https://developer.chrome.com/docs/android/trusted-web-activity/android-for-web-devs).

@@ -13,6 +13,7 @@ import { CafeDetail, CafeForm, Cafes } from './screens/Cafe';
 import { Insights } from './screens/Insights';
 import { BeanMap, CountryMap } from './screens/BeanMap';
 import { BadgeNotice, Badges } from './screens/Badges';
+import { About, AiHelp, Privacy } from './screens/Info';
 import { useAutoBackup } from './lib/driveActions';
 
 export const App = () => {
@@ -54,6 +55,9 @@ export const App = () => {
         <Route path="/kit/profile/new" element={<ProfileEditor />} />
         <Route path="/kit/profile/:id" element={<ProfileEditor />} />
         <Route path="/settings" element={<Settings />} />
+        <Route path="/about" element={<About />} />
+        <Route path="/privacy" element={<Privacy />} />
+        <Route path="/help/ai" element={<AiHelp />} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
       <BadgeNotice />

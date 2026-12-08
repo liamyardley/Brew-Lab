@@ -7,6 +7,8 @@ import { Icon } from '../components/Icon';
 import { DriveBackupCard } from '../components/DriveBackup';
 import { loadHistory, saveHistory } from '../lib/tips';
 import { BaristaKeyCard } from '../components/BaristaKey';
+import { Link } from 'react-router-dom';
+import { supportMail } from '../config';
 
 export const Settings = () => {
   const toast = useToast();
@@ -15,6 +17,7 @@ export const Settings = () => {
   const [persisted, setPersisted] = useState<boolean | null>(null);
   const [busy, setBusy] = useState(false);
   const [tipsOn, setTipsOn] = useState(() => loadHistory().enabled);
+  const feedback = supportMail('BrewTheory feedback', `\n\n—\nBrewTheory ${__APP_VERSION__}`);
   const toggleTips = (on: boolean) => {
     saveHistory({ ...loadHistory(), enabled: on });
     setTipsOn(on);
@@ -141,11 +144,20 @@ export const Settings = () => {
         </div>
       </Section>
 
+      <Section title="About">
+        <div className="list">
+          <Link to="/about" className="list-item"><span style={{ flex: 1 }}>About BrewTheory</span><Icon name="chev" size={16} /></Link>
+          <Link to="/privacy" className="list-item"><span style={{ flex: 1 }}>Privacy policy</span><Icon name="chev" size={16} /></Link>
+          <Link to="/help/ai" className="list-item"><span style={{ flex: 1 }}>Setting up bArIsta’s AI</span><Icon name="chev" size={16} /></Link>
+          {feedback && <a href={feedback} className="list-item"><span style={{ flex: 1 }}>Send feedback</span><Icon name="chev" size={16} /></a>}
+        </div>
+      </Section>
+
       <Section title="Danger zone">
         <button className="btn danger" onClick={doWipe}><Icon name="trash" size={18} /> Delete everything</button>
       </Section>
 
-      <p className="tiny muted" style={{ marginTop: 28, textAlign: 'center' }}>BrewLab · v{__APP_VERSION__}</p>
+      <p className="tiny muted" style={{ marginTop: 28, textAlign: 'center' }}>BrewTheory · v{__APP_VERSION__}</p>
     </Page>
   );
 };

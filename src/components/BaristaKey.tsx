@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { Link } from 'react-router-dom';
 import {
   JOB_LABELS, checkKey, clearKey, getKey, looksLikeKey, maskKey, monthKey, previousMonth, setKey, spendFor, type AiJob, type KeyInfo,
 } from '../lib/barista';
@@ -72,7 +73,8 @@ export const BaristaKeyCard = () => {
       <div>
         <div className="strong small">AI key (OpenRouter)</div>
         <div className="tiny muted">
-          Kept only in this browser on this device. Never in the app’s code, the export file or the Drive backup, and only ever sent to OpenRouter.
+          Optional. Kept only on this device, never in the export file or the Drive backup, and only ever sent to OpenRouter.{' '}
+          <Link to="/help/ai">How to get a key</Link>.
         </div>
       </div>
       {saved ? (

@@ -15,10 +15,10 @@ export default defineConfig({
       includeAssets: ['icon.svg', 'apple-touch-icon.png'],
       manifest: {
         // A fixed identity for the installed app. Changing it makes Android treat
-        // BrewLab as a new app (used once to get past a broken first install).
+        // BrewTheory as a new app (used once to get past a broken first install).
         id: 'brewlab-app',
-        name: 'BrewLab',
-        short_name: 'BrewLab',
+        name: 'BrewTheory',
+        short_name: 'BrewTheory',
         description: 'Log coffee brews, beans and kit. Simple on top, detailed when you want it.',
         start_url: '.',
         scope: '.',

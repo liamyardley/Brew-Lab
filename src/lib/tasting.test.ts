@@ -131,6 +131,6 @@ describe('taste profile, grind guides and kit files', () => {
     await importKit({ format: 'brewlab-kit', version: 1, brewers: [{ id: 'kit-flair', name: 'Flair Pro 2', method: 'espresso', notes: 'specs', isActive: true }] });
     expect(await db.brewers.get('kit-flair')).toBeUndefined();
     expect((await db.brewers.get('mine'))!.notes).toBe('specs');
-    await expect(importKit({ format: 'brewlab', version: 2 })).rejects.toThrow(/not a BrewLab kit/);
+    await expect(importKit({ format: 'brewlab', version: 2 })).rejects.toThrow(/not a BrewTheory kit/);
   });
 });

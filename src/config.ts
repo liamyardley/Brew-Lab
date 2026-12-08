@@ -9,3 +9,14 @@ const FROM_CODE = '587426124984-jersatf8r5a50ht6u75dpv4reb9t0m2m.apps.googleuser
 export const GOOGLE_CLIENT_ID: string = (import.meta.env.VITE_GOOGLE_CLIENT_ID as string | undefined) || FROM_CODE;
 
 export const driveConfigured = (): boolean => GOOGLE_CLIENT_ID.endsWith('.apps.googleusercontent.com');
+
+/**
+ * The public support address for feedback and "Report this answer". It shows
+ * on the store listing and in the app, so use BrewTheory's own address, never a
+ * personal one. Empty hides those links. See docs/PLAY_STORE_CHECKLIST.md.
+ */
+export const SUPPORT_EMAIL: string = (import.meta.env.VITE_SUPPORT_EMAIL as string | undefined) || '';
+
+/** A mailto: link to support, or null if no address is set yet. */
+export const supportMail = (subject: string, body = ''): string | null =>
+  SUPPORT_EMAIL ? `mailto:${SUPPORT_EMAIL}?subject=${encodeURIComponent(subject)}${body ? `&body=${encodeURIComponent(body)}` : ''}` : null;

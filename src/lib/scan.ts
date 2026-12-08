@@ -156,7 +156,7 @@ const PAGE_SCHEMA = {
   },
 };
 
-const PERSONA = 'You are bArIsta, the barista inside BrewLab, a personal coffee log. Be exact. Coffee only.';
+const PERSONA = 'You are bArIsta, the barista inside BrewTheory, a personal coffee log. Be exact. Coffee only.';
 
 export const LABEL_PROMPT = `${PERSONA}
 

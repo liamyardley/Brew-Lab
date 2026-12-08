@@ -459,4 +459,9 @@ details.cafe-card > summary .chev { transition: transform 0.15s; color: var(--mu
 .map-borders path { fill: none; stroke: color-mix(in srgb, var(--muted) 45%, var(--surface)); stroke-width: 0.6; vector-effect: non-scaling-stroke; pointer-events: none; stroke-linejoin: round; }
 .map-focus-outline { fill: none; stroke: var(--graph); stroke-width: 1.6; vector-effect: non-scaling-stroke; pointer-events: none; stroke-linejoin: round; }
 .map-inset { fill: none; stroke: var(--line); stroke-width: 1; stroke-dasharray: 3 2; vector-effect: non-scaling-stroke; }
-.map-inset-label { fill: var(--muted); font-size: 7px; font-family: var(--font); }
+.map-inset-label { fill: var(--muted); font-size: 7px; font-family: var(--font); }.prose { line-height: 1.55; }
+.prose h3 { font-size: 1rem; margin: 18px 0 6px; }
+.prose p, .prose ul, .prose ol { margin: 0 0 10px; }
+.prose ul, .prose ol { padding-left: 20px; }
+.prose li { margin-bottom: 4px; }
+.prose .link-list { list-style: none; padding: 0; }

@@ -85,7 +85,7 @@ export const DriveBackupCard = () => {
   });
 
   const remove = () => run('delete', async () => {
-    if (!confirm('Delete the BrewLab backup from your Google Drive? Everything on this device stays.')) return;
+    if (!confirm('Delete the BrewTheory backup from your Google Drive? Everything on this device stays.')) return;
     const n = await deleteFromDrive();
     setRemote(null);
     setDriveState({ lastBackupAt: undefined, lastBackupCounts: undefined });
@@ -102,7 +102,7 @@ export const DriveBackupCard = () => {
     return (
       <div className="card stack">
         <div className="small muted">
-          Keep a copy of everything in your own Google Drive, in a private app folder only BrewLab can see. Also the way to move to a new phone.
+          Keep a copy of everything in your own Google Drive, in a private app folder only BrewTheory can see. Also the way to move to a new phone.
         </div>
         <button className="btn primary" onClick={connect} disabled={!!busy}>
           <Icon name="upload" size={18} /> {busy === 'connect' ? 'Connecting…' : 'Connect Google Drive'}

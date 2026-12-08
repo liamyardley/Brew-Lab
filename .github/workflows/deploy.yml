@@ -1,4 +1,4 @@
-# Tests, builds and publishes BrewLab to GitHub Pages on every push to main.
+# Tests, builds and publishes BrewTheory to GitHub Pages on every push to main.
 # Live at https://liamyardley.github.io/Brew-Lab/
 #
 # One-time setup in the repo: Settings -> Pages -> Source: "GitHub Actions".

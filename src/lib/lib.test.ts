@@ -141,7 +141,7 @@ describe('database', () => {
   });
 
   it('rejects files that are not backups', () => {
-    expect(() => validateBackup({ hello: 1 })).toThrow(/not a BrewLab backup/);
+    expect(() => validateBackup({ hello: 1 })).toThrow(/not a BrewTheory backup/);
     expect(() => validateBackup({ format: 'brewlab', version: 99 })).toThrow(/newer version/);
   });
 });
