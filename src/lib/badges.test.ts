@@ -136,6 +136,78 @@ describe('tasting, cafés and habits', () => {
     expect(get(d, 'country:840').def.emoji).toBe('🇺🇸');
   });
 
+  it('keeps surprises hidden: moved badges and the new ones are all in Hidden finds', () => {
+    for (const id of ['five-a-day', 'late', 'early', 'vintage', 'comeback', 'travel-mug', 'double-life', 'process:carbonic', 'process:thermal', 'alt:thin',
+      'day-newyear', 'ground-zero', 'hoarder', 'first-sip', 'barista-right']) {
+      expect(BADGES.find((b) => b.id === id)?.group, id).toBe('rare');
+    }
+    expect(BADGES.find((b) => b.id === 'process:washed')?.group).toBe('processes');
+  });
+
+  it('spots special days, half-bean cups, the textbook shot and midnight brews', () => {
+    const beans = [bean('a')];
+    const at = (m: number, d: number, h = 9) => new Date(2028, m, d, h).toISOString();
+    const brews = [
+      brew('a', at(0, 1)), brew('a', at(11, 25)), brew('a', at(9, 1)), brew('a', at(1, 29)),
+      brew('a', at(11, 2), { method: 'coldbrew', doseG: 100, outG: 1000 }),
+      brew('a', at(3, 3), { tasting: { stars: 0.5, notes: [] } }),
+      brew('a', at(3, 4, 2)),
+    ];
+    const d = data({ beans, brews });
+    for (const id of ['day-newyear', 'day-christmas', 'day-coffee', 'day-leap', 'cold-winter', 'ground-zero', 'by-the-book', 'midnight']) {
+      expect(get(d, id).unlocked, id).toBe(true);
+    }
+  });
+
+  it('notices habits: identical settings, a crowded shelf, and a bag finished to the gram', () => {
+    const same = Array.from({ length: 5 }, (_, i) => brew('a', day(i), { grindSetting: 3.4, waterTempC: 93 }));
+    const d = data({ beans: [bean('a', { remainingWeightG: 0 })], brews: same });
+    expect(get(d, 'habit').count).toBe(5);
+    expect(get(d, 'not-wasted').unlocked).toBe(true);
+    // Five bags bought over a fortnight and all still in use.
+    const five = Array.from({ length: 5 }, (_, i) => bean(`h${i}`, { createdAt: new Date(2026, 10, 1 + i).toISOString() }));
+    expect(get(data({ beans: five }), 'hoarder').unlocked).toBe(true);
+    // Finished bags still count for when they were open.
+    const finished = five.map((b) => ({ ...b, isActive: false, remainingWeightG: 0 }));
+    const used = finished.map((b) => brew(b.id, new Date(2026, 10, 20).toISOString()));
+    expect(get(data({ beans: finished, brews: used }), 'hoarder').unlocked).toBe(true);
+  });
+
+  it('rewards exploring in a day, and buying a bag first tried out', () => {
+    const beans = [bean('k', { originCountry: 'Kenya' }), bean('e', { originCountry: 'Ethiopia' }), bean('c', { originCountry: 'Colombia', name: 'Huila Peaberry', process: 'Rum barrel-aged' })];
+    const t = (h: number) => new Date(2026, 10, 3, h).toISOString();
+    const d = data({
+      beans,
+      brews: [brew('k', t(7)), brew('e', t(9), { method: 'filter' }), brew('c', t(11), { method: 'immersion' })],
+      out: [cafe('A', t(12)), cafe('B', t(14)), cafe('C', t(16), { beanId: 'c' })],
+    });
+    expect(get(d, 'world-day').unlocked).toBe(true);
+    expect(get(d, 'methods-day').unlocked).toBe(true);
+    expect(get(d, 'cafes-day').unlocked).toBe(true);
+    expect(get(d, 'first-sip').unlocked).toBe(true);
+    expect(get(d, 'peaberry').unlocked).toBe(true);
+    expect(get(d, 'barrel').unlocked).toBe(true);
+  });
+
+  it('recognises the drinks, a note-perfect cup, and bArIsta being right', () => {
+    const notes = bean('n', { roasterNotes: ['Plum', 'Cacao'] });
+    const advice = { change: 'Finer', why: '', expect: '', next: {}, at: '' };
+    const d = data({
+      beans: [notes],
+      brews: [
+        brew('n', day(0), { drink: { name: 'Espresso Martini', ingredients: [] }, tasting: { stars: 3, notes: ['plum', 'Cacao'], sweetness: 5 }, advice }),
+        brew('n', day(1), { tasting: { stars: 4, notes: [] } }),
+      ],
+      out: [cafe('X', day(2), { drink: 'Irish coffee' }), cafe('Y', day(3), { drink: 'Cascara fizz' })],
+    });
+    for (const id of ['drink:martini', 'drink:irish', 'drink:cascara', 'note-perfect', 'sweet-tooth', 'barista-right']) {
+      expect(get(d, id).unlocked, id).toBe(true);
+    }
+    // Not if the next brew was no better.
+    const flat = data({ beans: [notes], brews: [brew('n', day(0), { tasting: { stars: 3, notes: [] }, advice }), brew('n', day(1), { tasting: { stars: 3, notes: [] } })] });
+    expect(get(flat, 'barista-right').unlocked).toBe(false);
+  });
+
   it('suggests what is closest to unlocking', () => {
     const beans = [bean('a')];
     const d = data({ beans, brews: Array.from({ length: 4 }, (_, i) => brew('a', day(i))) });

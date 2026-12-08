@@ -163,7 +163,7 @@ export const Badges = () => {
 
       {hiddenLeft > 0 && (
         <p className="small muted" style={{ textAlign: 'center', marginTop: 24 }}>
-          🕵️ {hiddenLeft} hidden badge{hiddenLeft === 1 ? '' : 's'} still to find. Rare beans might help…
+          🕵️ {hiddenLeft} hidden badge{hiddenLeft === 1 ? '' : 's'} still to find. Rare beans, special days, odd hours, curious drinks…
         </p>
       )}
 

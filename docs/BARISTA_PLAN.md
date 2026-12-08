@@ -994,6 +994,39 @@ left; "Next up" never gives them away), with gold rings:
 | One-in-a-bean-illion | 🍀 | A rare varietal: stenophylla, eugenioides, Laurina, excelsa, Wush Wush, Sudan Rume, Mokka |
 | Rare Breed | 🧬 | 3 different rare varietals |
 
+**Moved here** (surprises rather than goals): Five a Day, Night Owl, Rise and
+Grind, Vintage Collector, Comeback Kid, Travel Mug, Double Life, Wine Not?,
+Shock Value, Thin Air Club.
+
+**Also hidden:**
+
+| Badge | Emoji | For |
+|---|---|---|
+| Brew Year’s Resolution | 🎆 | A cup on 1 January |
+| Deck the Mugs | 🎄 | A cup on Christmas Day |
+| Bean Celebrating | 🎉 | A cup on International Coffee Day, 1 October |
+| Leap of Bean | 🐸 | A cup on 29 February |
+| Brrr-ew | 🥶 | Cold brew in December or January |
+| Ground Zero | 💀 | A cup rated half a bean |
+| By the Book | 📖 | Exactly 18 g in, 36 g out |
+| Creature of Habit | 🔁 | 5 brews in a row with identical settings |
+| Midnight Oil | 🕯️ | A brew between midnight and 4 am |
+| Bean Hoarder | 🐿️ | 5 bags open at once (worked out from history, so it stays) |
+| Not a Bean Wasted | ⚖️ | The last brew used exactly what was left |
+| Around the World in a Day | 🗺️ | Coffee from 3 countries in one day |
+| Method in the Madness | 🌀 | 3 methods in one day |
+| Café Hopper | 🦘 | 3 cafés in one day |
+| Love at First Sip | 💌 | Bought a bag first tried at a café |
+| Peas in a Pod | 🫛 | A peaberry |
+| Into the Wild | 🌿 | A wild or forest coffee |
+| Barrel of Laughs | 🛢️ | A barrel-aged coffee |
+| Shaken, Not Stirred | 🍸 | An espresso martini |
+| Luck of the Irish | ☘️ | An Irish coffee |
+| Cherry on Top | 🍒 | Cascara |
+| Note Perfect | 🎼 | Every one of the bag’s notes found in one cup |
+| Sweet Tooth | 🍬 | Sweetness scored 5 |
+| bArIsta Was Right | 🤓 | Followed the dial-in advice and rated the next brew higher |
+
 New country puns: Aloha Kona (United States), Flat White Down Under
 (Australia), Khawlani Calling (Saudi Arabia), Wild Thing (Sierra Leone).
 

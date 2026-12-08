@@ -88,6 +88,8 @@ interface Cup {
   ratio?: number;
   cafe?: string;
   place?: { lat: number; lng: number };
+  /** The brew itself, for home brews (exact settings, saved advice). */
+  brew?: Brew;
 }
 
 export interface Stats {
@@ -108,7 +110,7 @@ export const buildStats = (d: BadgeData): Stats => {
     return {
       kind: 'brew', id: b.id, at: new Date(b.brewedAt), method: b.method, drink: b.drink?.name, bean, beanId: b.beanId,
       countries: findCountries(bean?.originCountry), process: bean?.process, stars: b.tasting?.stars, tasting: b.tasting,
-      ratio: b.doseG > 0 ? b.outG / b.doseG : undefined,
+      ratio: b.doseG > 0 ? b.outG / b.doseG : undefined, brew: b,
     };
   });
   const out: Cup[] = d.out.map((t) => {
@@ -128,7 +130,7 @@ export const buildStats = (d: BadgeData): Stats => {
 
 // ---- Helpers -------------------------------------------------------------------
 
-const count = <T,>(list: T[], pred: (x: T) => boolean) => list.reduce((n, x) => n + (pred(x) ? 1 : 0), 0);
+const count = <T,>(list: T[], pred: (x: T, i: number) => boolean) => list.reduce((n, x, i) => n + (pred(x, i) ? 1 : 0), 0);
 const distinct = (list: (string | undefined)[]) => new Set(list.filter((x): x is string => !!x).map((x) => x.trim().toLowerCase())).size;
 const maxPer = <T,>(list: T[], key: (x: T) => string | undefined) => {
   const m = new Map<string, number>();
@@ -297,6 +299,41 @@ const ALTITUDE: { id: string; name: string; emoji: string; lo: number; hi: numbe
 
 const roastIs = (levels: string[]) => (s: Stats) => count(s.cups, (c) => !!c.bean?.roastLevel && levels.includes(c.bean.roastLevel.toLowerCase()));
 
+/** A cup on this day of the year (month 0–11). */
+const onDay = (month: number, day: number) => (s: Stats) => count(s.cups, (c) => c.at.getMonth() === month && c.at.getDate() === day);
+
+/** The most different things (countries, methods, cafés) in a single day. */
+const perDayDistinct = (cups: Cup[], key: (c: Cup) => string[]) => {
+  const m = new Map<string, Set<string>>();
+  for (const c of cups) {
+    const d = dayKey(c.at);
+    const set = m.get(d) ?? new Set();
+    key(c).forEach((k) => set.add(k));
+    m.set(d, set);
+  }
+  return Math.max(0, ...[...m.values()].map((x) => x.size));
+};
+
+/** Does the bag's name, process, varietal or notes mention this? */
+const beanSays = (c: Cup, re: RegExp) => !!c.bean && re.test([c.bean.name, c.bean.process, c.bean.varietal, c.bean.notes].filter(Boolean).join(' '));
+
+/**
+ * The most bags ever open at once: at each new bag, count the bags already
+ * bought that were still in use (brewed since, or still on the shelf).
+ * Worked out from history, so finishing bags never takes the badge away.
+ */
+const mostOpenAtOnce = (s: Stats) => {
+  const lastUse = new Map<string, number>();
+  for (const c of s.brews) if (c.beanId) lastUse.set(c.beanId, Math.max(lastUse.get(c.beanId) ?? 0, c.at.getTime()));
+  const now = Date.now();
+  const spans = s.bags.map((b) => {
+    const start = new Date(b.createdAt).getTime();
+    const stillOpen = b.isActive && b.remainingWeightG > 0;
+    return { start, end: stillOpen ? now : lastUse.get(b.id) ?? start };
+  });
+  return Math.max(0, ...spans.map((x) => spans.filter((y) => y.start <= x.start && y.end >= x.start).length));
+};
+
 // ---- Every badge -------------------------------------------------------------
 
 const B = (def: BadgeDef) => def;
@@ -358,11 +395,11 @@ export const BADGES: BadgeDef[] = [
     ['washed', 'Squeaky Clean', '🫧', 'Washed'], ['natural', 'Au Naturel', '🍒', 'Natural'], ['honey', 'Honey, I’m Home', '🍯', 'Honey'],
     ['anaerobic', 'Hold Your Breath', '🫙', 'Anaerobic'], ['carbonic', 'Wine Not?', '🍷', 'Carbonic maceration'], ['thermal', 'Shock Value', '⚡', 'Thermal shock'],
     ['wethulled', 'Hull of a Time', '🌧️', 'Wet-hulled'], ['funky', 'Funky Town', '🕺', 'Co-fermented or experimental'], ['decaf', 'Decaf-ectionate', '😴', 'Decaf'],
-  ] as const).map(([id, name, emoji, label]) => B({ id: `process:${id}`, group: 'processes', name, emoji, what: `${label} coffee. Levels up every 5 cups.`, levels: true, count: (s) => count(s.cups, (c) => processIs(id)(c.process)) })),
+  ] as const).map(([id, name, emoji, label]) => B({ id: `process:${id}`, group: id === 'carbonic' || id === 'thermal' ? 'rare' : 'processes', name, emoji, what: `${label} coffee. Levels up every 5 cups.`, levels: true, count: (s) => count(s.cups, (c) => processIs(id)(c.process)) })),
   B({ id: 'process-trio', group: 'processes', name: 'Process of Elimination', emoji: '✅', what: 'Washed, natural and honey all tried', need: 3, count: (s) => ['washed', 'natural', 'honey'].filter((p) => s.cups.some((c) => processIs(p)(c.process))).length }),
 
   // Altitude
-  ...ALTITUDE.map((a) => B({ id: `alt:${a.id}`, group: 'altitude', name: a.name, emoji: a.emoji, what: `${a.what}. Levels up every 5 cups.`, levels: true, count: (s) => count(s.cups, (c) => !!c.bean?.altitudeMasl && c.bean.altitudeMasl >= a.lo && c.bean.altitudeMasl < a.hi) })),
+  ...ALTITUDE.map((a) => B({ id: `alt:${a.id}`, group: a.id === 'thin' ? 'rare' : 'altitude', name: a.name, emoji: a.emoji, what: `${a.what}. Levels up every 5 cups.`, levels: true, count: (s) => count(s.cups, (c) => !!c.bean?.altitudeMasl && c.bean.altitudeMasl >= a.lo && c.bean.altitudeMasl < a.hi) })),
 
   // Roasts and roasters
   B({ id: 'roast:light', group: 'roasts', name: 'Light Fantastic', emoji: '✨', what: 'Light or medium-light roast. Levels up every 5 cups.', levels: true, count: roastIs(['light', 'medium-light']) }),
@@ -377,7 +414,7 @@ export const BADGES: BadgeDef[] = [
     .map(([id, name, emoji, need, what]) => B({ id: `bags-${id}`, group: 'bags', name, emoji, need, what, count: (s) => count(s.bags, (b) => b.initialWeightG > 0 && (b.remainingWeightG <= 0 || !b.isActive)) })),
   B({ id: 'fresh-prince', group: 'bags', name: 'Fresh Prince', emoji: '🤴', what: 'A brew within 7 days of roasting', count: (s) => count(s.brews, (c) => { const d = daysOffRoast(c.bean?.roastDate, c.at); return d !== null && d <= 7; }) }),
   B({ id: 'sweet-spot', group: 'bags', name: 'Sweet Spot', emoji: '🎯', what: 'A brew rated 4+ at 10–14 days off roast', count: (s) => count(s.brews, (c) => { const d = daysOffRoast(c.bean?.roastDate, c.at); return d !== null && d >= 10 && d <= 14 && (c.stars ?? 0) >= 4; }) }),
-  B({ id: 'vintage', group: 'bags', name: 'Vintage Collector', emoji: '🍾', what: 'A brew over 60 days off roast', count: (s) => count(s.brews, (c) => { const d = daysOffRoast(c.bean?.roastDate, c.at); return d !== null && d > 60; }) }),
+  B({ id: 'vintage', group: 'rare', ring: 'gold', name: 'Vintage Collector', emoji: '🍾', what: 'A brew over 60 days off roast', count: (s) => count(s.brews, (c) => { const d = daysOffRoast(c.bean?.roastDate, c.at); return d !== null && d > 60; }) }),
 
   // Tasting skill
   B({ id: 'god-shot', group: 'tasting', name: 'God Shot', emoji: '😇', what: 'Your first 5-bean espresso', count: (s) => count(s.brews, (c) => c.method === 'espresso' && c.stars === 5) }),
@@ -388,7 +425,7 @@ export const BADGES: BadgeDef[] = [
     return best;
   } }),
   B({ id: 'dialled-in', group: 'tasting', name: 'Dialled In', emoji: '🎛️', what: 'Three brews of one bean, each rated higher than the last', count: (s) => any(ratedByBean(s).some((r) => r.some((_, i) => i >= 2 && r[i - 2] < r[i - 1] && r[i - 1] < r[i]))) }),
-  B({ id: 'comeback', group: 'tasting', name: 'Comeback Kid', emoji: '🔄', what: 'A bean going from 2.5 or under to 4+', count: (s) => any(ratedByBean(s).some((r) => { const low = r.findIndex((x) => x <= 2.5); return low >= 0 && r.slice(low + 1).some((x) => x >= 4); })) }),
+  B({ id: 'comeback', group: 'rare', ring: 'gold', name: 'Comeback Kid', emoji: '🔄', what: 'A bean going from 2.5 or under to 4+', count: (s) => any(ratedByBean(s).some((r) => { const low = r.findIndex((x) => x <= 2.5); return low >= 0 && r.slice(low + 1).some((x) => x >= 4); })) }),
   B({ id: 'shape-shifter', group: 'tasting', name: 'Shape Shifter', emoji: '📐', what: '10 cups with the full taste profile', need: 10, count: (s) => count(s.cups, (c) => BALANCE_KEYS.every((k) => c.tasting?.[k] !== undefined)) }),
   B({ id: 'note-worthy', group: 'tasting', name: 'Note-worthy', emoji: '🔎', what: 'A flavour you found that wasn’t on the bag', count: (s) => count(s.brews, (c) => {
     const bag = new Set((c.bean?.roasterNotes ?? []).map((n) => n.toLowerCase()));
@@ -405,11 +442,11 @@ export const BADGES: BadgeDef[] = [
   ...([['regular', 'Regular', '🪑', 5], ['norm', 'Where Everybody Knows Your Name', '🍻', 10], ['furniture', 'Part of the Furniture', '🛋️', 25]] as const)
     .map(([id, name, emoji, need]) => B({ id: `cafe-${id}`, group: 'cafes', name, emoji, need, what: `${need} cups at one café`, count: (s) => maxPer(s.out, (c) => c.cafe) })),
   B({ id: 'hidden-gem', group: 'cafes', name: 'Hidden Gem', emoji: '💎', what: 'A café cup rated 5', count: (s) => count(s.out, (c) => c.stars === 5) }),
-  B({ id: 'travel-mug', group: 'cafes', name: 'Travel Mug', emoji: '🧭', what: 'Two cafés over 100 km apart (from saved spots)', count: (s) => {
+  B({ id: 'travel-mug', group: 'rare', ring: 'gold', name: 'Travel Mug', emoji: '🧭', what: 'Two cafés over 100 km apart (from saved spots)', count: (s) => {
     const spots = s.out.map((c) => c.place).filter((p): p is { lat: number; lng: number } => !!p);
     return any(spots.some((a, i) => spots.slice(i + 1).some((b) => km(a, b) > 100)));
   } }),
-  B({ id: 'double-life', group: 'cafes', name: 'Double Life', emoji: '🎭', what: 'A café cup and a home brew on the same day', count: (s) => {
+  B({ id: 'double-life', group: 'rare', ring: 'gold', name: 'Double Life', emoji: '🎭', what: 'A café cup and a home brew on the same day', count: (s) => {
     const home = new Set(s.brews.map((c) => dayKey(c.at)));
     return any(s.out.some((c) => home.has(dayKey(c.at))));
   } }),
@@ -420,12 +457,69 @@ export const BADGES: BadgeDef[] = [
   B({ id: 'rare-varietal', group: 'rare', name: 'One-in-a-bean-illion', emoji: '🍀', ring: 'gold', what: 'A rare varietal: stenophylla, eugenioides, Laurina, excelsa, Wush Wush, Sudan Rume or Mokka', count: rareVarietals }),
   B({ id: 'rare-varietal-3', group: 'rare', name: 'Rare Breed', emoji: '🧬', ring: 'gold', what: '3 different rare varietals', need: 3, count: rareVarietals }),
 
+  // …special days…
+  B({ id: 'day-newyear', group: 'rare', ring: 'gold', name: 'Brew Year’s Resolution', emoji: '🎆', what: 'A cup on 1 January', count: onDay(0, 1) }),
+  B({ id: 'day-christmas', group: 'rare', ring: 'gold', name: 'Deck the Mugs', emoji: '🎄', what: 'A cup on Christmas Day', count: onDay(11, 25) }),
+  B({ id: 'day-coffee', group: 'rare', ring: 'gold', name: 'Bean Celebrating', emoji: '🎉', what: 'A cup on International Coffee Day, 1 October', count: onDay(9, 1) }),
+  B({ id: 'day-leap', group: 'rare', ring: 'gold', name: 'Leap of Bean', emoji: '🐸', what: 'A cup on 29 February', count: onDay(1, 29) }),
+  B({ id: 'cold-winter', group: 'rare', ring: 'gold', name: 'Brrr-ew', emoji: '🥶', what: 'Cold brew in December or January', count: (s) => count(s.cups, (c) => c.method === 'coldbrew' && [11, 0].includes(c.at.getMonth())) }),
+
+  // …odd numbers and quirks…
+  B({ id: 'ground-zero', group: 'rare', ring: 'gold', name: 'Ground Zero', emoji: '💀', what: 'A cup rated half a bean', count: (s) => count(s.cups, (c) => c.stars === 0.5) }),
+  B({ id: 'by-the-book', group: 'rare', ring: 'gold', name: 'By the Book', emoji: '📖', what: 'Exactly 18 g in, 36 g out', count: (s) => count(s.brews, (c) => c.brew?.doseG === 18 && c.brew.outG === 36) }),
+  B({ id: 'habit', group: 'rare', ring: 'gold', name: 'Creature of Habit', emoji: '🔁', what: '5 brews in a row with identical settings', need: 5, count: (s) => {
+    let run = 0; let best = 0; let prev = '';
+    for (const c of s.brews) {
+      const b = c.brew!;
+      const k = [b.beanId, b.method, b.doseG, b.outG, b.grinderId, b.grindSetting, b.waterTempC, b.profileName].join('|');
+      run = k === prev ? run + 1 : 1;
+      prev = k;
+      best = Math.max(best, run);
+    }
+    return best;
+  } }),
+  B({ id: 'midnight', group: 'rare', ring: 'gold', name: 'Midnight Oil', emoji: '🕯️', what: 'A brew between midnight and 4 am', count: (s) => count(s.brews, (c) => c.at.getHours() < 4) }),
+  B({ id: 'hoarder', group: 'rare', ring: 'gold', name: 'Bean Hoarder', emoji: '🐿️', what: '5 bags open at once', need: 5, count: (s) => mostOpenAtOnce(s) }),
+  B({ id: 'not-wasted', group: 'rare', ring: 'gold', name: 'Not a Bean Wasted', emoji: '⚖️', what: 'The last brew used exactly what was left in the bag', count: (s) =>
+    count(s.bags, (b) => b.initialWeightG > 0 && Math.abs(b.remainingWeightG) < 0.5 && s.brews.some((c) => c.beanId === b.id)) }),
+
+  // …exploring…
+  B({ id: 'world-day', group: 'rare', ring: 'gold', name: 'Around the World in a Day', emoji: '🗺️', what: 'Coffee from 3 countries in one day', need: 3,
+    count: (s) => perDayDistinct(s.cups, (c) => c.countries.map((k) => k.iso)) }),
+  B({ id: 'methods-day', group: 'rare', ring: 'gold', name: 'Method in the Madness', emoji: '🌀', what: '3 different methods in one day', need: 3,
+    count: (s) => perDayDistinct(s.cups, (c) => [c.method]) }),
+  B({ id: 'cafes-day', group: 'rare', ring: 'gold', name: 'Café Hopper', emoji: '🦘', what: '3 cafés in one day', need: 3,
+    count: (s) => perDayDistinct(s.out, (c) => (c.cafe ? [c.cafe] : [])) }),
+  B({ id: 'first-sip', group: 'rare', ring: 'gold', name: 'Love at First Sip', emoji: '💌', what: 'Bought a bag you first tried at a café (To buy, then on the shelf)', count: (s) =>
+    count(s.bags, (b) => s.out.some((c) => c.beanId === b.id) && s.brews.some((c) => c.beanId === b.id)) }),
+  B({ id: 'peaberry', group: 'rare', ring: 'gold', name: 'Peas in a Pod', emoji: '🫛', what: 'A peaberry', count: (s) => count(s.cups, (c) => beanSays(c, /peaberry|\bpb\b/i)) }),
+  B({ id: 'wild', group: 'rare', ring: 'gold', name: 'Into the Wild', emoji: '🌿', what: 'A wild or forest coffee', count: (s) => count(s.cups, (c) => beanSays(c, /\bwild\b|forest coffee/i)) }),
+  B({ id: 'barrel', group: 'rare', ring: 'gold', name: 'Barrel of Laughs', emoji: '🛢️', what: 'A barrel-aged coffee', count: (s) => count(s.cups, (c) => beanSays(c, /barrel/i)) }),
+
+  // …drinks…
+  B({ id: 'drink:martini', group: 'rare', ring: 'gold', name: 'Shaken, Not Stirred', emoji: '🍸', what: 'An espresso martini', count: drinkIs(/espresso\s*martini/i) }),
+  B({ id: 'drink:irish', group: 'rare', ring: 'gold', name: 'Luck of the Irish', emoji: '☘️', what: 'An Irish coffee', count: drinkIs(/irish\s*coffee/i) }),
+  B({ id: 'drink:cascara', group: 'rare', ring: 'gold', name: 'Cherry on Top', emoji: '🍒', what: 'Cascara, tea made from coffee cherry husks', count: drinkIs(/cascara/i) }),
+
+  // …and tasting.
+  B({ id: 'note-perfect', group: 'rare', ring: 'gold', name: 'Note Perfect', emoji: '🎼', what: 'Found every one of the bag’s tasting notes in one cup', count: (s) => count(s.cups, (c) => {
+    const bag = (c.bean?.roasterNotes ?? []).map((n) => n.toLowerCase());
+    const found = new Set((c.tasting?.notes ?? []).map((n) => n.toLowerCase()));
+    return bag.length >= 2 && bag.every((n) => found.has(n));
+  }) }),
+  B({ id: 'sweet-tooth', group: 'rare', ring: 'gold', name: 'Sweet Tooth', emoji: '🍬', what: 'A cup you scored 5 for sweetness', count: (s) => count(s.cups, (c) => c.tasting?.sweetness === 5) }),
+  B({ id: 'barista-right', group: 'rare', ring: 'gold', name: 'bArIsta Was Right', emoji: '🤓', what: 'Followed bArIsta’s dial-in advice and rated the next brew higher', count: (s) => count(s.brews, (c, i) => {
+    if (!c.brew?.advice || c.stars === undefined) return false;
+    const next = s.brews.slice(i + 1).find((x) => x.beanId === c.beanId && x.method === c.method);
+    return next?.stars !== undefined && next.stars > c.stars;
+  }) }),
+
   // Habits
   B({ id: 'streak-7', group: 'habits', name: 'Bean Every Day', emoji: '📅', what: 'Coffee 7 days in a row', need: 7, count: (s) => longestStreak(s.days) }),
   B({ id: 'streak-30', group: 'habits', name: 'Grind Never Stops', emoji: '🔁', what: 'Coffee 30 days in a row', need: 30, count: (s) => longestStreak(s.days) }),
-  B({ id: 'early', group: 'habits', name: 'Rise and Grind', emoji: '🌅', what: 'A brew before 6:30', count: (s) => count(s.brews, (c) => c.at.getHours() * 60 + c.at.getMinutes() < 390) }),
-  B({ id: 'late', group: 'habits', name: 'Night Owl', emoji: '🦉', what: 'A brew after 21:00', count: (s) => count(s.brews, (c) => c.at.getHours() >= 21) }),
-  B({ id: 'five-a-day', group: 'habits', name: 'Five a Day', emoji: '🍎', what: '5 coffees in one day', need: 5, count: (s) => maxPer(s.cups, (c) => dayKey(c.at)) }),
+  B({ id: 'early', group: 'rare', ring: 'gold', name: 'Rise and Grind', emoji: '🌅', what: 'A brew before 6:30', count: (s) => count(s.brews, (c) => c.at.getHours() * 60 + c.at.getMinutes() < 390) }),
+  B({ id: 'late', group: 'rare', ring: 'gold', name: 'Night Owl', emoji: '🦉', what: 'A brew after 21:00', count: (s) => count(s.brews, (c) => c.at.getHours() >= 21) }),
+  B({ id: 'five-a-day', group: 'rare', ring: 'gold', name: 'Five a Day', emoji: '🍎', what: '5 coffees in one day', need: 5, count: (s) => maxPer(s.cups, (c) => dayKey(c.at)) }),
   B({ id: 'weekend', group: 'habits', name: 'Weekend Warrior', emoji: '🛡️', what: 'Coffee every Saturday and Sunday for 4 weekends running', need: 4, count: (s) => weekendRun(s.days) }),
 ];
 
