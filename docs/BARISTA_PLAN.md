@@ -221,6 +221,14 @@ exclude: true }`) and strict JSON.
   **Ask again** replaces it.
 - Numbers outside sane ranges per method are dropped rather than used.
 
+### Built: reasons for every setting (December 2026)
+
+Both the starting recipe and dial-in help now return `reasons`: one short
+line per setting tied to your brews or the bean, e.g. grind: "0.2 finer than
+last time (3.4): it ran fast at 17 s", temp: "down to 93 °C: last time tasted
+bitter", profile: "more pressure suits a light roast". Shown as a list under
+the headline numbers.
+
 ### Built: what it has cost (December 2026)
 
 Every answer's cost (OpenRouter's `usage.cost`) is added to a monthly tally
@@ -684,6 +692,32 @@ That's **65 tips, 138 country facts and 36 general facts**. A heavy week of
 35 brews would see about 15 of them, and the rest periods keep them varied
 for months.
 
+### Line of the day on other pages (built December 2026)
+
+`src/lib/daily.ts`: one line per spot that stays all day; ✕ rests it for a
+month and the next appears at once. Lines about your own coffee come before
+facts. Respects Settings → Brew tips.
+
+- **Beans** (pinned above the nav bar): old bags (5+ weeks), still resting
+  (under 5 days), nearly finished (pointing to To buy), 3+ bags open; then
+  facts about the beans on your shelf, then general facts.
+- **History** (top): cups this week by method, "your last 5 cups were all
+  naturals", the origin you rate highest (3+ rated cups), streaks; then facts
+  about your most-used method.
+- **Bean map**: facts for the countries and regions you've tried, and places
+  to try ("Nothing from Kenya on your map yet…"). Each **country page**: that
+  country's and its regions' facts.
+- **Home** (over Brew again): "How was your last …? Rate it", then the brew
+  form's last-time and freshness tips for your latest brew, then its bean's
+  facts.
+
+### Facts (December 2026)
+
+About 325 in `src/lib/facts.ts`: about 185 on countries (at least one for all 56),
+41 on regions, 13 on processes, 15 on varietals, 6 on altitude, 9 on brew
+methods and 55 general. A bean's facts cover all of its countries (for a
+blend), its region, process, varietal and altitude.
+
 ## 7. Milestones page: "Bean There, Done That"
 
 A page of badges earned from your log, opened from **The Daily Grind**
@@ -947,6 +981,21 @@ From the bean's altitude. First in each band, then every 5.
 | Night Owl | 🦉 | A brew after 21:00 |
 | Five a Day | 🍎 | 5 coffees in one day |
 | Weekend Warrior | 🛡️ | A brew every Saturday and Sunday for a month |
+
+### Hidden finds (built December 2026)
+
+A group that stays hidden until one is earned (a line says how many are
+left; "Next up" never gives them away), with gold rings:
+
+| Badge | Emoji | For |
+|---|---|---|
+| Un-bean-lievable find! | 🦄 | Coffee from a rare origin (21 countries flagged `rare` in origins.ts) |
+| Where have you bean all my life? | 💘 | 3 different rare origins |
+| One-in-a-bean-illion | 🍀 | A rare varietal: stenophylla, eugenioides, Laurina, excelsa, Wush Wush, Sudan Rume, Mokka |
+| Rare Breed | 🧬 | 3 different rare varietals |
+
+New country puns: Aloha Kona (United States), Flat White Down Under
+(Australia), Khawlani Calling (Saudi Arabia), Wild Thing (Sierra Leone).
 
 ### Custom badge art (later)
 

@@ -8,8 +8,8 @@ import type { Bean, Brew, Brewer, CafeTasting, Grinder, MethodKind } from './typ
 import { METHODS } from './profiles';
 import { formatGrind } from './grind';
 import { daysOffRoast } from './util';
-import { COFFEE_COUNTRIES, findCountry } from './origins';
-import { COUNTRY_FACTS, COUNTRY_STYLE, GENERAL_FACTS } from './facts';
+import { COFFEE_COUNTRIES, findCountries } from './origins';
+import { COUNTRY_FACTS, COUNTRY_STYLE, beanFacts, generalFacts } from './facts';
 import { countryBadgeName } from './badges';
 
 export interface TipContext {
@@ -269,7 +269,7 @@ export const RULES: Rule[] = [
   { id: 'F3', rest: 21,
     check: (f) => {
       if (f.brews.length < 10) return null;
-      const tried = new Set([...f.bags.map((b) => findCountry(b.originCountry)?.name), ...f.out.map((t) => findCountry(t.bean?.originCountry)?.name)]);
+      const tried = new Set([...f.bags.flatMap((b) => findCountries(b.originCountry).map((c) => c.name)), ...f.out.flatMap((t) => findCountries(t.bean?.originCountry).map((c) => c.name))]);
       const options = Object.keys(COUNTRY_STYLE).filter((c) => !tried.has(c));
       if (!options.length) return null;
       const c = options[f.brews.length % options.length];
@@ -291,13 +291,15 @@ export const RULES: Rule[] = [
       return other ? `You’ve only brewed ${f.methodLabel.toLowerCase()} so far. ${f.bean.name} could be lovely through the ${other.name} too.` : null;
     } },
 
-  { id: 'F7', rest: 14, scope: (f) => findCountry(f.bean.originCountry)?.iso ?? 'none',
+  { id: 'F7', rest: 14, scope: (f) => findCountries(f.bean.originCountry)[0]?.iso ?? 'none',
     check: (f) => {
-      const country = findCountry(f.bean.originCountry);
+      // For a blend, the first country named.
+      const country = findCountries(f.bean.originCountry)[0];
       if (!country) return null;
       const byId = new Map(f.beans.map((b) => [b.id, b]));
-      const before = f.brews.filter((b) => findCountry(byId.get(b.beanId)?.originCountry)?.iso === country.iso).length
-        + f.out.filter((t) => findCountry((t.beanId ? byId.get(t.beanId)?.originCountry : undefined) ?? t.bean?.originCountry)?.iso === country.iso).length;
+      const has = (o?: string) => findCountries(o).some((c) => c.iso === country.iso);
+      const before = f.brews.filter((b) => has(byId.get(b.beanId)?.originCountry)).length
+        + f.out.filter((t) => has((t.beanId ? byId.get(t.beanId)?.originCountry : undefined) ?? t.bean?.originCountry)).length;
       if (before === 0) return null;
       const next = before < 5 ? 5 : Math.floor(before / 5) * 5 + 5;
       const after = next - (before + 1);
@@ -391,20 +393,19 @@ export const pickTip = (c: TipContext, h: TipHistory, rand: () => number = Math.
   }
   if (!normalOk) return null;
 
-  // Did you know? A fact about this bean's country, least recently shown first…
-  const country = findCountry(c.bean.originCountry);
-  const facts = country ? COUNTRY_FACTS[country.name] ?? [] : [];
-  const countryFacts = facts
-    .map((text, i) => ({ text, key: `I:${country!.iso}:${i}` }))
+  // Did you know? A fact about this bean (its countries, region, process,
+  // varietal or altitude), never-shown first, then least recently shown…
+  const about = beanFacts(c.bean)
     .filter((x) => !resting(h, x.key, c.now, 60, false))
     .sort((a, b) => (h.shown[a.key] ?? '').localeCompare(h.shown[b.key] ?? ''));
-  if (countryFacts.length) {
-    const x = countryFacts[0];
+  if (about.length) {
+    const fresh = about.filter((x) => !h.shown[x.key]);
+    const x = fresh.length ? choose(fresh) : about[0];
     return { id: 'I', key: x.key, text: `Did you know? ${x.text}`, urgent: false, kind: 'fact', once: false };
   }
   // …or now and then a general one.
   if (h.lastFactAt === undefined || count - h.lastFactAt >= FACT_GAP) {
-    const general = GENERAL_FACTS.map((text, i) => ({ text, key: `J:${i}` })).filter((x) => !resting(h, x.key, c.now, 180, false));
+    const general = generalFacts().filter((x) => !resting(h, x.key, c.now, 180, false));
     if (general.length) {
       const fresh = general.filter((x) => !h.shown[x.key]);
       const x = choose(fresh.length ? fresh : general);

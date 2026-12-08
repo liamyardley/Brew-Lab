@@ -106,6 +106,8 @@ export const Badges = () => {
 
   if (!states) return <Page title="Bean There, Done That" back>{null}</Page>;
   const earned = states.filter((b) => b.unlocked);
+  const hiddenGroups = new Set(GROUPS.filter((g) => g.hidden).map((g) => g.key));
+  const hiddenLeft = states.filter((b) => hiddenGroups.has(b.def.group) && !b.unlocked).length;
   const up = nextUp(states, 3);
   const isNew = (b: BadgeState) => !!fresh.current?.has(seenKey(b));
 
@@ -132,6 +134,7 @@ export const Badges = () => {
       {GROUPS.map((g) => {
         const all = states.filter((b) => b.def.group === g.key);
         const got = all.filter((b) => b.unlocked);
+        if (g.hidden && !got.length) return null;
         const shown = g.showLocked ? all : got;
         const stampCount = g.key === 'countries' ? got.filter((b) => b.def.id.startsWith('country:')).length : 0;
         return (
@@ -157,6 +160,12 @@ export const Badges = () => {
           </Section>
         );
       })}
+
+      {hiddenLeft > 0 && (
+        <p className="small muted" style={{ textAlign: 'center', marginTop: 24 }}>
+          🕵️ {hiddenLeft} hidden badge{hiddenLeft === 1 ? '' : 's'} still to find. Rare beans might help…
+        </p>
+      )}
 
       {open && (
         <div className="sheet-backdrop" onClick={() => setOpen(undefined)}>

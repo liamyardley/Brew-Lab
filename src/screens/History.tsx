@@ -13,6 +13,8 @@ import { BrewRow, CafeRow, StagesSummary, useLookups } from '../components/share
 import { ProfileGraph } from '../components/ProfileGraph';
 import { Icon } from '../components/Icon';
 import { DialInCard } from '../components/BrewAdvice';
+import { DailyFor } from '../components/DailyTip';
+import { historyLines } from '../lib/daily';
 
 const PAGE = 40;
 
@@ -59,7 +61,8 @@ export const History = () => {
         <Link to="/insights" className="icon-btn" aria-label="The Daily Grind (your stats)"><Icon name="chart" /></Link>
       </>}
     >
-      <div style={{ marginTop: 6 }}>
+      <DailyFor spot="history" make={historyLines} style={{ marginTop: 6 }} />
+      <div style={{ marginTop: 10 }}>
         <Segmented options={options} value={filter} onChange={setFilter} allowNone />
       </div>
       {shown.length === 0 ? (

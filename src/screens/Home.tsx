@@ -1,5 +1,7 @@
 import { Link, useNavigate } from 'react-router-dom';
 import { useLiveQuery } from 'dexie-react-hooks';
+import { DailyFor } from '../components/DailyTip';
+import { homeLines } from '../lib/daily';
 import { db, recentBrews } from '../lib/db';
 import { Page, Section } from '../components/ui';
 import { BeanCard, BrewRow, useLookups } from '../components/shared';
@@ -60,6 +62,7 @@ export const Home = () => {
 
       {brews.length > 0 && (
         <Section title="Brew again" action={<Link to="/brews" className="small muted">All brews</Link>}>
+          <DailyFor spot="home" make={homeLines} style={{ marginBottom: 10 }} />
           <div className="list">
             {brews.map((b) => (
               <BrewRow key={b.id} brew={b} lookups={lookups} onAgain={() => navigate(`/brew/form?from=${b.id}`)} />

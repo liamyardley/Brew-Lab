@@ -3,7 +3,7 @@
 // so the advice is about your setup, not coffee in general.
 // See docs/BARISTA_PLAN.md section 4.
 
-import type { BaristaAdvice, Bean, Brew, Brewer, Grinder, MethodKind, NextSettings, Profile } from './types';
+import type { BaristaAdvice, Bean, Brew, Brewer, Grinder, MethodKind, NextSettings, Profile, ReasonKey, Reasons } from './types';
 import { METHODS, describeStages } from './profiles';
 import { BALANCE, BOTTLENECKS } from './tasting';
 import { formatGrind, snapGrind } from './grind';
@@ -119,12 +119,31 @@ export const cleanSettings = (raw: { doseG?: unknown; outG?: unknown; grind?: un
 };
 
 const text = (v: unknown) => (typeof v === 'string' && v.trim() && v.trim().toLowerCase() !== 'null' ? v.trim() : undefined);
+
+const REASON_KEYS: ReasonKey[] = ['dose', 'out', 'grind', 'temp', 'time', 'profile'];
+const reasonsSchema = (keys: ReasonKey[]) => ({
+  type: 'object', additionalProperties: false,
+  properties: Object.fromEntries(keys.map((k) => [k, { type: ['string', 'null'] }])),
+  required: keys,
+});
+/** Keep short, non-empty reasons for known settings only. */
+export const cleanReasons = (raw: unknown): Reasons | undefined => {
+  if (!raw || typeof raw !== 'object') return undefined;
+  const out: Reasons = {};
+  for (const k of REASON_KEYS) {
+    const v = text((raw as Record<string, unknown>)[k]);
+    if (v) out[k] = v.length > 200 ? `${v.slice(0, 197)}…` : v;
+  }
+  return Object.keys(out).length ? out : undefined;
+};
 const num = { type: ['number', 'null'] };
 
 // ---- Starting recipe ------------------------------------------------------------
 
 export interface StartingRecipe extends NextSettings {
   timeS?: number;
+  /** One short reason per setting, tied to your brews or the bean. */
+  reasons?: Reasons;
   /** A profile you already have, by name. */
   profile?: string;
   technique?: string;
@@ -139,8 +158,9 @@ const RECIPE_SCHEMA = {
     properties: {
       doseG: { type: 'number' }, outG: { type: 'number' }, grind: num, tempC: num, timeS: num,
       profile: { type: ['string', 'null'] }, technique: { type: 'string' }, why: { type: 'string' },
+      reasons: reasonsSchema(['dose', 'out', 'grind', 'temp', 'time', 'profile']),
     },
-    required: ['doseG', 'outG', 'grind', 'tempC', 'timeS', 'profile', 'technique', 'why'],
+    required: ['doseG', 'outG', 'grind', 'tempC', 'timeS', 'profile', 'technique', 'why', 'reasons'],
   },
 };
 
@@ -153,7 +173,10 @@ Answer with JSON only:
 - tempC (null for cold brew), timeS: target shot or total brew time in seconds (null for cold brew)
 - profile: the exact name of one of PROFILES I HAVE that suits it, or null
 - technique: one short sentence of technique for this brew
-- why: at most two short sentences`;
+- why: at most two short sentences on the overall approach
+- reasons: for EACH setting (dose, out, grind, temp, time, profile), one short reason tied to my past brews or this bean,
+  saying what changed and why, e.g. grind: "0.2 finer than last time (3.4): it ran fast at 17 s",
+  temp: "down to 93 °C: last time tasted bitter", profile: "more pressure suits this light roast". null if nothing to say.`;
 
 export const startingRecipe = async (key: string, c: AdviceInput, allGrinders: Grinder[], fetcher?: typeof fetch): Promise<StartingRecipe> => {
   const r = await askAi({
@@ -168,6 +191,7 @@ export const startingRecipe = async (key: string, c: AdviceInput, allGrinders: G
     profile: profileName && c.profiles.some((p) => p.method === c.method && p.name === profileName) ? profileName : undefined,
     technique: text(raw.technique),
     why: text(raw.why),
+    reasons: cleanReasons(raw.reasons),
     cost: r.cost,
   };
 };
@@ -185,8 +209,9 @@ const ADVICE_SCHEMA = {
         properties: { doseG: num, outG: num, grind: num, tempC: num },
         required: ['doseG', 'outG', 'grind', 'tempC'],
       },
+      reasons: reasonsSchema(['dose', 'out', 'grind', 'temp']),
     },
-    required: ['change', 'why', 'expect', 'alsoCheck', 'next'],
+    required: ['change', 'why', 'expect', 'alsoCheck', 'next', 'reasons'],
   },
 };
 
@@ -196,7 +221,9 @@ Answer with JSON only:
 - why: one or two short sentences, linked to what I tasted
 - expect: what should taste different
 - alsoCheck: one short technique question (e.g. puck prep, pouring) if it could be the real cause, else null
-- next: the full settings for the next brew: doseG, outG, grind (my GRINDER scale), tempC; null for anything I can't set`;
+- next: the full settings for the next brew: doseG, outG, grind (my GRINDER scale), tempC; null for anything I can't set
+- reasons: for each setting in next (dose, out, grind, temp), one short reason tied to THIS BREW or earlier ones,
+  e.g. grind: "0.2 finer: it ran fast at 17 s and tasted sour", or "same as this brew". null if unchanged and nothing to say.`;
 
 export const dialIn = async (key: string, brew: Brew, c: AdviceInput, allGrinders: Grinder[], fetcher?: typeof fetch): Promise<BaristaAdvice> => {
   const others = { ...c, brews: c.brews.filter((b) => b.id !== brew.id) };
@@ -204,7 +231,7 @@ export const dialIn = async (key: string, brew: Brew, c: AdviceInput, allGrinder
     key, system: PERSONA, schema: ADVICE_SCHEMA, think: true, maxTokens: 3000, job: 'dialin',
     user: `${buildContext(others, allGrinders)}\nTHIS BREW: ${describeBrew(brew, allGrinders)}\n\n${DIAL_IN_TASK}`,
   }, fetcher);
-  const raw = parseJson<{ change?: unknown; why?: unknown; expect?: unknown; alsoCheck?: unknown; next?: Record<string, unknown> }>(r.text);
+  const raw = parseJson<{ change?: unknown; why?: unknown; expect?: unknown; alsoCheck?: unknown; next?: Record<string, unknown>; reasons?: unknown }>(r.text);
   const change = text(raw.change);
   if (!change) throw new Error('bArIsta didn’t suggest a change. Try again.');
   return {
@@ -213,6 +240,7 @@ export const dialIn = async (key: string, brew: Brew, c: AdviceInput, allGrinder
     expect: text(raw.expect) ?? '',
     alsoCheck: text(raw.alsoCheck),
     next: cleanSettings(raw.next ?? {}, brew.method, c.grinder),
+    reasons: cleanReasons(raw.reasons),
     at: new Date().toISOString(),
     cost: r.cost,
   };

@@ -7,7 +7,8 @@ import { canAdvise, dialIn, startingRecipe, type AdviceInput, type StartingRecip
 import { formatGrind } from '../lib/grind';
 import { formatDuration } from '../lib/util';
 import { AiError } from '../lib/scan';
-import type { Brew, Grinder, MethodKind, NextSettings } from '../lib/types';
+import type { Brew, Grinder, MethodKind, NextSettings, ReasonKey, Reasons } from '../lib/types';
+import { METHODS } from '../lib/profiles';
 
 /** Everything bArIsta needs to know, loaded once. */
 const useAdviceData = () =>
@@ -29,6 +30,31 @@ export const describeSettings = (s: NextSettings & { timeS?: number }, grinder?:
     s.waterTempC !== undefined ? `${s.waterTempC}°C` : null,
     s.timeS ? `about ${formatDuration(s.timeS)}` : null,
   ].filter(Boolean).join(' · ');
+
+/** One line per setting bArIsta explained: "Grind 3.2 · 0.2 finer than last time: it ran fast at 17 s". */
+const ReasonList = ({ s, reasons, grinder, profile, method }: {
+  s: NextSettings & { timeS?: number }; reasons?: Reasons; grinder?: Grinder; profile?: string; method: MethodKind;
+}) => {
+  if (!reasons) return null;
+  const outLabel = METHODS[method].outLabel;
+  const rows: [ReasonKey, string | null][] = [
+    ['dose', s.doseG !== undefined ? `Dose ${s.doseG} g` : 'Dose'],
+    ['out', s.outG !== undefined ? `${outLabel} ${s.outG} g` : outLabel],
+    ['grind', s.grindSetting !== undefined ? `Grind ${formatGrind(grinder?.scale, s.grindSetting)}` : 'Grind'],
+    ['temp', s.waterTempC !== undefined ? `${s.waterTempC} °C` : 'Temperature'],
+    ['time', s.timeS ? `About ${formatDuration(s.timeS)}` : 'Time'],
+    ['profile', profile ? `Profile “${profile}”` : 'Profile'],
+  ];
+  const shown = rows.filter(([k]) => reasons[k]);
+  if (!shown.length) return null;
+  return (
+    <ul className="reason-list">
+      {shown.map(([k, label]) => (
+        <li key={k} className="small"><span className="strong">{label}</span> · {reasons[k]}</li>
+      ))}
+    </ul>
+  );
+};
 
 const Thinking = () => <div className="small muted" role="status">bArIsta is thinking… (this can take 20–30 seconds)</div>;
 
@@ -74,8 +100,10 @@ export const StartingRecipeCard = ({ method, beanId, brewerId, grinderId, onUse 
       {r && !busy && (
         <div className="stack" style={{ gap: 6 }}>
           <div className="small"><span className="tip-who">bArIsta</span> <span className="strong">{describeSettings(r, grinder)}</span>{r.profile && <> · profile “{r.profile}”</>}</div>
-          {r.technique && <div className="small">{r.technique}</div>}
-          {r.why && <div className="small muted">{r.why}{cost(r.cost)}</div>}
+          {r.why && <div className="small">{r.why}</div>}
+          <ReasonList s={r} reasons={r.reasons} grinder={grinder} profile={r.profile} method={method} />
+          {r.technique && <div className="small"><span className="muted">Technique:</span> {r.technique}</div>}
+          {r.cost ? <div className="tiny">{cost(r.cost)}</div> : null}
           <div className="row" style={{ gap: 8 }}>
             <button type="button" className="btn primary sm" onClick={() => { onUse(r); setResult(null); }}>Use this</button>
             <button type="button" className="btn ghost sm" onClick={() => setResult(null)}>Dismiss</button>
@@ -142,6 +170,7 @@ export const DialInCard = ({ brew }: { brew: Brew }) => {
           {a.expect && <div className="small"><span className="muted">Expect:</span> {a.expect}</div>}
           {a.alsoCheck && <div className="small"><span className="muted">Also check:</span> {a.alsoCheck}</div>}
           {Object.keys(a.next).length > 0 && <div className="small num muted">Next: {describeSettings(a.next, grinder)}{cost(a.cost)}</div>}
+          <ReasonList s={a.next} reasons={a.reasons} grinder={grinder} method={brew.method} />
           <div className="row" style={{ gap: 8, flexWrap: 'wrap' }}>
             <Link to={brewAgainUrl(brew, a.next)} className="btn primary sm">Brew again with this</Link>
             {key && <button type="button" className="btn ghost sm" onClick={ask}>Ask again</button>}

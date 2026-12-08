@@ -42,6 +42,19 @@ describe('origins', () => {
     }
     expect(Object.keys(mapData).sort()).toEqual(PANELS.map((p) => p.key).sort());
   });
+
+  it('draws Hawaii (and its Kona pin) inside its box on the Americas map', () => {
+    const am = (mapData as unknown as Record<string, { countries: Record<string, { box: number[] }>; pins: Record<string, { name: string; x: number; y: number }[]>; insets?: { x: number; y: number; w: number; h: number }[] }>).americas;
+    const box = am.insets![0];
+    const [x0, y0, x1, y1] = am.countries['840'].box;
+    expect(x0).toBeGreaterThanOrEqual(box.x);
+    expect(y0).toBeGreaterThanOrEqual(box.y);
+    expect(x1).toBeLessThanOrEqual(box.x + box.w);
+    expect(y1).toBeLessThanOrEqual(box.y + box.h);
+    const kona = am.pins['840'].find((p) => p.name === 'Kona')!;
+    expect(kona.x).toBeGreaterThan(box.x);
+    expect(kona.y).toBeGreaterThan(box.y);
+  });
 });
 
 describe('bean map counts', () => {

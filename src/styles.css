@@ -394,11 +394,10 @@ details.cafe-card > summary .chev { transition: transform 0.15s; color: var(--mu
 
 /* ---- Bean map ---- */
 .map-svg { display: block; width: 100%; height: auto; }
-.map-land { fill: var(--surface-2); stroke: var(--surface); stroke-width: 0.6; vector-effect: non-scaling-stroke; }
-.map-country { fill: var(--surface-2); stroke: var(--line); stroke-width: 0.8; vector-effect: non-scaling-stroke; cursor: pointer; }
-.map-country.tried { stroke: var(--surface); }
-.map-country:hover { stroke: var(--text); }
-.map-country.focus { fill: var(--accent-soft); stroke: var(--graph); stroke-width: 1.4; cursor: default; }
+.map-land { fill: var(--surface-2); stroke: none; }
+.map-country { fill: var(--surface-2); stroke: none; cursor: pointer; }
+.map-country:hover { filter: brightness(0.94); }
+.map-country.focus { fill: var(--accent-soft); cursor: default; }
 .map-pin { fill: var(--graph); stroke: var(--surface); stroke-width: 2; vector-effect: non-scaling-stroke; }
 .map-pin.other { fill: var(--surface); stroke: var(--muted); stroke-width: 1.2; }
 .map-pin-label { fill: var(--text); font-family: var(--font); font-weight: 600; paint-order: stroke; stroke: var(--surface); stroke-linejoin: round; }
@@ -454,3 +453,10 @@ details.cafe-card > summary .chev { transition: transform 0.15s; color: var(--mu
 .badges-card-coins .coin { border-width: 3px; margin-right: -10px; }
 .badges-card-coins .coin:last-child { margin-right: 4px; }
 .scan-card { padding: 10px 12px; border-radius: var(--radius-sm); background: var(--accent-soft); border: 1px solid color-mix(in srgb, var(--accent) 25%, transparent); }
+.reason-list { margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 4px; }
+.tip-sticky { position: sticky; bottom: calc(var(--nav-h) + 10px + env(safe-area-inset-bottom)); z-index: 5; margin-top: 16px;
+  box-shadow: 0 6px 18px rgba(42, 31, 25, 0.12); background: color-mix(in srgb, var(--accent-soft) 92%, var(--surface)); }
+.map-borders path { fill: none; stroke: color-mix(in srgb, var(--muted) 45%, var(--surface)); stroke-width: 0.6; vector-effect: non-scaling-stroke; pointer-events: none; stroke-linejoin: round; }
+.map-focus-outline { fill: none; stroke: var(--graph); stroke-width: 1.6; vector-effect: non-scaling-stroke; pointer-events: none; stroke-linejoin: round; }
+.map-inset { fill: none; stroke: var(--line); stroke-width: 1; stroke-dasharray: 3 2; vector-effect: non-scaling-stroke; }
+.map-inset-label { fill: var(--muted); font-size: 7px; font-family: var(--font); }

@@ -288,7 +288,7 @@ const BadgesCard = () => {
   return (
     <Link to="/badges" className="card badges-card" style={{ marginTop: 14 }}>
       <div className="badges-card-coins">
-        {(earned.length ? earned.slice(-4).reverse() : states.slice(0, 3)).map((b) => <Coin key={b.def.id} b={b} size={40} />)}
+        {(earned.length ? earned.slice(-4).reverse() : states.filter((b) => b.def.group === 'cups').slice(0, 3)).map((b) => <Coin key={b.def.id} b={b} size={40} />)}
       </div>
       <div style={{ flex: 1, minWidth: 0 }}>
         <div className="strong">Bean There, Done That</div>

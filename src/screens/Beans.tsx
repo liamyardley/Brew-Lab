@@ -12,6 +12,8 @@ import { BeanCard, BrewRow, CafeRow, useLookups } from '../components/shared';
 import { Icon } from '../components/Icon';
 import { COFFEE_COUNTRIES, findCountry } from '../lib/origins';
 import { BeanScan } from '../components/BeanScan';
+import { DailyFor } from '../components/DailyTip';
+import { beansLines } from '../lib/daily';
 
 /** Suggestions for an origin input with list="coffee-countries". Typing anything else still works. */
 export const CountryOptions = () => (
@@ -73,6 +75,7 @@ export const Beans = () => {
           </div>
         </Section>
       )}
+      <DailyFor spot="beans" make={beansLines} sticky />
     </Page>
   );
 };

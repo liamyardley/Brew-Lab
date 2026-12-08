@@ -7,6 +7,8 @@ import { countryByIso, shade, summariseOrigins, type CountryCount, type MapMode,
 import { Empty, Page, Section, Segmented } from '../components/ui';
 import { DataTable } from '../components/Charts';
 import { Icon } from '../components/Icon';
+import { DailyFor } from '../components/DailyTip';
+import { countryLines, mapLines } from '../lib/daily';
 
 // The bean map: coffee-belt countries shaded by how much of your coffee came
 // from each, one colour from pale (least) to full (your most). Tap a country
@@ -18,6 +20,8 @@ interface PanelData {
   land: string;
   countries: Record<string, { d: string; box: [number, number, number, number] }>;
   pins: Record<string, { name: string; x: number; y: number }[]>;
+  /** Boxes for places drawn at their own scale, e.g. Hawaii on the Americas map. */
+  insets?: { label: string; x: number; y: number; w: number; h: number }[];
 }
 type MapData = Record<PanelKey, PanelData>;
 
@@ -62,6 +66,26 @@ const useMode = () => {
   };
   return { mode, setMode, params, setParams };
 };
+
+/** Every country's outline, drawn last and on top of all the fills. */
+const Borders = ({ p }: { p: PanelData }) => (
+  <g className="map-borders" aria-hidden="true">
+    <path d={p.land} />
+    {Object.entries(p.countries).map(([k, c]) => <path key={k} d={c.d} />)}
+  </g>
+);
+
+/** Small boxes for places drawn apart from the main map, such as Hawaii. */
+const Insets = ({ p }: { p: PanelData }) => (
+  <>
+    {(p.insets ?? []).map((i) => (
+      <g key={i.label} aria-hidden="true">
+        <rect x={i.x} y={i.y} width={i.w} height={i.h} rx={4} className="map-inset" />
+        <text x={i.x + 4} y={i.y + 9} className="map-inset-label">{i.label}</text>
+      </g>
+    ))}
+  </>
+);
 
 /**
  * Label pins without overlaps: biggest count first, try right, left, above,
@@ -135,7 +159,9 @@ export const BeanMap = () => {
         {p ? (
           <svg viewBox={`0 0 ${p.w} ${p.h}`} className="map-svg" role="img"
             aria-label={`Map of ${PANELS.find((x) => x.key === panel)!.label}: ${origins.countries.filter((c) => c.country.panel === panel).map((c) => `${c.country.name} ${c.count}`).join(', ') || 'nothing yet'}`}>
+            <Insets p={p} />
             <path d={p.land} className="map-land" />
+            {/* Fills first… */}
             {Object.entries(p.countries).map(([iso, c]) => {
               const s = counts.get(iso);
               const name = countryByIso(iso)!.name;
@@ -145,12 +171,15 @@ export const BeanMap = () => {
                 </path>
               );
             })}
+            {/* …then every border on top, so a neighbour never hides a shared edge. */}
+            <Borders p={p} />
           </svg>
         ) : (
           <div className="map-loading small muted">Drawing the map…</div>
         )}
         <Legend top={origins.countries[0]} mode={mode} />
       </div>
+      <DailyFor spot="map" make={mapLines} style={{ marginTop: 12 }} />
 
       {empty ? (
         <div style={{ marginTop: 14 }}>
@@ -166,7 +195,10 @@ export const BeanMap = () => {
               {origins.countries.map((c) => (
                 <Link key={c.country.iso} to={{ pathname: `/map/${c.country.iso}`, search: mode === 'cups' ? '?by=cups' : '' }} className="list-item map-row">
                   <span className="map-swatch" style={{ background: tint(shade(c.share)) }} />
-                  <span className="ellipsis" style={{ flex: 1, minWidth: 0 }}>{c.country.name}</span>
+                  <span className="ellipsis" style={{ flex: 1, minWidth: 0 }}>
+                    {c.country.name}
+                    {c.blends > 0 && <span className="tiny muted"> · {c.blends === c.count ? 'in blends' : `${c.blends} in a blend`}</span>}
+                  </span>
                   <span className="num strong">{c.count}</span>
                   <Icon name="chev" size={16} />
                 </Link>
@@ -177,7 +209,10 @@ export const BeanMap = () => {
                 Not on the map: {origins.unmapped.map((u) => `${u.label} (${u.count})`).join(', ')}.
               </div>
             )}
-            <DataTable head={['Country', mode === 'beans' ? 'Beans' : 'Cups', 'Share of top']} rows={origins.countries.map((c) => [c.country.name, c.count, `${Math.round(c.share * 100)}%`])} />
+            {origins.countries.some((c) => c.blends) && (
+              <div className="tiny muted">A blend counts for each of its countries, but shades each one less: half each for a two-country blend.</div>
+            )}
+            <DataTable head={['Country', mode === 'beans' ? 'Beans' : 'Cups', 'In blends', 'Shade']} rows={origins.countries.map((c) => [c.country.name, c.count, c.blends, `${Math.round(c.share * 100)}%`])} />
           </div>
         </Section>
       )}
@@ -223,10 +258,13 @@ export const CountryMap = () => {
       <div className="card" style={{ marginTop: 12, padding: 10 }}>
         {p && shape ? (
           <svg viewBox={vb} className="map-svg zoomed" role="img" aria-label={`${country.name}${s ? `: ${unit(mode, s.count)}` : ''}`}>
+            <Insets p={p} />
             <path d={p.land} className="map-land" />
             {Object.entries(p.countries).map(([k, c]) => (
               <path key={k} d={c.d} className={k === country.iso ? 'map-country focus' : 'map-land'} />
             ))}
+            <Borders p={p} />
+            <path d={shape.d} className="map-focus-outline" />
             {(p.pins[country.iso] ?? []).filter((pin) => !yours.has(pin.name)).map((pin) => (
               <circle key={pin.name} cx={pin.x} cy={pin.y} r={3.5 * unitPx} className="map-pin other"><title>{pin.name}</title></circle>
             ))}
@@ -249,6 +287,7 @@ export const CountryMap = () => {
           </div>
         )}
       </div>
+      <DailyFor spot={`country:${country.iso}`} make={() => countryLines(country)} style={{ marginTop: 12 }} />
 
       {!s ? (
         <div style={{ marginTop: 14 }}>
@@ -281,7 +320,7 @@ export const CountryMap = () => {
               {s.items.map((it) => (
                 <Link key={it.key} to={it.to} className="list-item">
                   <Icon name={it.out ? 'cafe' : 'bean'} size={18} />
-                  <span className="ellipsis" style={{ flex: 1, minWidth: 0 }}>{it.label}</span>
+                  <span className="ellipsis" style={{ flex: 1, minWidth: 0 }}>{it.label}{it.blend && <span className="badge" style={{ marginLeft: 6 }}>blend</span>}</span>
                   <Icon name="chev" size={16} />
                 </Link>
               ))}

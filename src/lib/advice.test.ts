@@ -54,6 +54,20 @@ describe('starting recipe', () => {
     expect(r).toMatchObject({ doseG: 18, outG: 40, grindSetting: 3.3, waterTempC: 94, timeS: 30, profile: 'Lever', technique: 'Preheat well.', cost: 0.0012 });
   });
 
+  it('asks for and keeps a reason for each setting', async () => {
+    const { f, sent } = fake({
+      doseG: 18, outG: 40, grind: 3.2, tempC: 93, timeS: 30, profile: 'Lever', technique: 'x', why: 'y',
+      reasons: { dose: null, out: 'longer for this light roast', grind: '0.2 finer than last time (3.4): it ran fast at 17 s', temp: 'down to 93 °C: last time tasted bitter', time: null, profile: 'more pressure suits a light roast' },
+    });
+    const r = await startingRecipe('sk-or-test', input([]), [opus], f);
+    const schema = (sent[0].response_format as { json_schema: { schema: { required: string[] } } }).json_schema.schema;
+    expect(schema.required).toContain('reasons');
+    expect(r.reasons).toEqual({
+      out: 'longer for this light roast', grind: '0.2 finer than last time (3.4): it ran fast at 17 s',
+      temp: 'down to 93 °C: last time tasted bitter', profile: 'more pressure suits a light roast',
+    });
+  });
+
   it('ignores a profile you don’t have and numbers that make no sense', async () => {
     const { f } = fake({ doseG: 180, outG: 40, grind: 42, tempC: 140, timeS: null, profile: 'Slayer 9-bar', technique: 'x', why: 'y' });
     const r = await startingRecipe('sk-or-test', input([]), [opus], f);

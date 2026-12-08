@@ -144,6 +144,10 @@ export interface NextSettings {
   waterTempC?: number;
 }
 
+/** The settings bArIsta can explain, one short reason each. */
+export type ReasonKey = 'dose' | 'out' | 'grind' | 'temp' | 'time' | 'profile';
+export type Reasons = Partial<Record<ReasonKey, string>>;
+
 export interface BaristaAdvice {
   /** The one change to make (two at most). */
   change: string;
@@ -153,6 +157,8 @@ export interface BaristaAdvice {
   /** A technique question, e.g. about puck prep. */
   alsoCheck?: string;
   next: NextSettings;
+  /** Why each next setting, e.g. grind: "a step finer: it ran fast at 17 s". */
+  reasons?: Reasons;
   at: string;
   cost?: number;
 }

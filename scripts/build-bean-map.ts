@@ -39,11 +39,31 @@ for (const p of PANELS) {
   proj.fitExtent([[0, 0], [W, H]], corners).clipExtent([[0, 0], [W, H]]);
   const path = geoPath(proj).digits(1);
 
+  // Places drawn at their own scale in a box (Hawaii), each with its own projection.
+  const insets = new Map((p.insets ?? []).map((i) => {
+    const [iw, is, ie, inn] = i.bbox;
+    const [x, y, bw, bh] = i.at;
+    const ip = geoMercator()
+      .fitExtent([[x + 4, y + 12], [x + bw - 4, y + bh - 4]], { type: 'MultiPoint', coordinates: [[iw, is], [ie, is], [ie, inn], [iw, inn]] })
+      .clipExtent([[x, y], [x + bw, y + bh]]);
+    return [i.iso, { proj: ip, path: geoPath(ip).digits(1) }];
+  }));
+
   const land: string[] = [];
   const shapes: Record<string, { d: string; box: number[] }> = {};
   for (const f of countries) {
     const c = f.id ? coffee.get(f.id) : undefined;
+    const inset = f.id ? insets.get(f.id) : undefined;
     const d = path(f as never);
+    if (c && c.panel === p.key && inset) {
+      // The country itself is the boxed part; whatever shows on the main map is plain land.
+      const di = inset.path(f as never);
+      if (!di) continue;
+      const [[x0, y0], [x1, y1]] = inset.path.bounds(f as never);
+      shapes[c.iso] = { d: di, box: [x0, y0, x1, y1].map(round) };
+      if (d) land.push(d);
+      continue;
+    }
     if (!d) continue;
     if (c && c.panel === p.key) {
       const [[x0, y0], [x1, y1]] = path.bounds(f as never);
@@ -55,12 +75,14 @@ for (const p of PANELS) {
   const pins: Record<string, { name: string; x: number; y: number }[]> = {};
   for (const c of COFFEE_COUNTRIES.filter((x) => x.panel === p.key)) {
     if (!shapes[c.iso]) throw new Error(`${c.name} falls outside the ${p.label} panel`);
+    const pr = insets.get(c.iso)?.proj ?? proj;
     pins[c.iso] = c.regions.map((r) => {
-      const [x, y] = proj([r.lng, r.lat])!;
+      const [x, y] = pr([r.lng, r.lat])!;
       return { name: r.name, x: round(x), y: round(y) };
     });
   }
-  out[p.key] = { w: W, h: H, land: land.join(''), countries: shapes, pins };
+  const boxes = (p.insets ?? []).map((i) => ({ label: i.label, x: i.at[0], y: i.at[1], w: i.at[2], h: i.at[3] }));
+  out[p.key] = { w: W, h: H, land: land.join(''), countries: shapes, pins, ...(boxes.length ? { insets: boxes } : {}) };
 }
 
 mkdirSync(new URL('../src/data/', import.meta.url), { recursive: true });

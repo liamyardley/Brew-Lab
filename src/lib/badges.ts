@@ -4,7 +4,7 @@
 // See docs/BARISTA_PLAN.md section 7.
 
 import type { Bean, Brew, CafeTasting, DrinkRecipe, MethodKind, Tasting } from './types';
-import { AREAS, COFFEE_COUNTRIES, areaOf, findCountry, findRegion, type Area, type CoffeeCountry } from './origins';
+import { AREAS, COFFEE_COUNTRIES, areaOf, findCountries, findRegion, type Area, type CoffeeCountry } from './origins';
 import { FLAVOUR_WHEEL, locateFlavour } from './flavours';
 import { daysOffRoast } from './util';
 
@@ -17,9 +17,11 @@ export interface BadgeData {
 
 export type BadgeGroup =
   | 'cups' | 'methods' | 'drinks' | 'countries' | 'areas' | 'regions' | 'varietals'
-  | 'processes' | 'altitude' | 'roasts' | 'bags' | 'tasting' | 'cafes' | 'habits';
+  | 'processes' | 'altitude' | 'roasts' | 'bags' | 'tasting' | 'cafes' | 'habits' | 'rare';
 
-export const GROUPS: { key: BadgeGroup; title: string; showLocked: boolean }[] = [
+/** `hidden`: the whole group stays out of sight until one of its badges is earned. */
+export const GROUPS: { key: BadgeGroup; title: string; showLocked: boolean; hidden?: boolean }[] = [
+  { key: 'rare', title: 'Hidden finds', showLocked: false, hidden: true },
   { key: 'cups', title: 'Cups', showLocked: true },
   { key: 'methods', title: 'Methods', showLocked: true },
   { key: 'drinks', title: 'Drinks', showLocked: true },
@@ -47,6 +49,8 @@ export interface BadgeDef {
   need?: number;
   /** Levels up every 5 after the first. */
   levels?: boolean;
+  /** A fixed ring colour, for special badges. */
+  ring?: Tier;
   count: (s: Stats) => number;
 }
 
@@ -76,7 +80,8 @@ interface Cup {
   drink?: string;
   bean?: Bean;
   beanId?: string;
-  country?: CoffeeCountry;
+  /** One country, or several for a blend. */
+  countries: CoffeeCountry[];
   process?: string;
   stars?: number;
   tasting?: Tasting;
@@ -102,7 +107,7 @@ export const buildStats = (d: BadgeData): Stats => {
     const bean = byId.get(b.beanId);
     return {
       kind: 'brew', id: b.id, at: new Date(b.brewedAt), method: b.method, drink: b.drink?.name, bean, beanId: b.beanId,
-      country: findCountry(bean?.originCountry), process: bean?.process, stars: b.tasting?.stars, tasting: b.tasting,
+      countries: findCountries(bean?.originCountry), process: bean?.process, stars: b.tasting?.stars, tasting: b.tasting,
       ratio: b.doseG > 0 ? b.outG / b.doseG : undefined,
     };
   });
@@ -110,7 +115,7 @@ export const buildStats = (d: BadgeData): Stats => {
     const bean = t.beanId ? byId.get(t.beanId) : undefined;
     return {
       kind: 'out', id: t.id, at: new Date(t.tastedAt), method: t.method, drink: t.drink, bean, beanId: t.beanId,
-      country: findCountry(bean?.originCountry ?? t.bean?.originCountry), process: bean?.process ?? t.bean?.process,
+      countries: findCountries(bean?.originCountry ?? t.bean?.originCountry), process: bean?.process ?? t.bean?.process,
       stars: t.tasting?.stars, tasting: t.tasting, cafe: t.cafe.trim().toLowerCase(), place: t.place,
     };
   });
@@ -219,6 +224,24 @@ const VARIETALS: { id: string; name: string; emoji: string; what: string; re: Re
   { id: 'liberica', name: 'Liberica-tion', emoji: '🗽', what: 'Liberica', re: /liberica|barako/i },
 ];
 
+/** Varietals rarely seen in a bag: wild species and scarce heirlooms. */
+const RARE_VARIETALS: { id: string; re: RegExp }[] = [
+  { id: 'stenophylla', re: /stenophylla/i },
+  { id: 'eugenioides', re: /eugenioides/i },
+  { id: 'laurina', re: /laurina|bourbon\s+pointu/i },
+  { id: 'excelsa', re: /excelsa|dewevrei/i },
+  { id: 'wushwush', re: /wush\s*-?\s*wush/i },
+  { id: 'sudanrume', re: /sudan\s+rume/i },
+  { id: 'mokka', re: /\bmo(c|k)ka\b/i },
+];
+const rareVarietals = (s: Stats) => new Set(s.cups.flatMap((c) => RARE_VARIETALS.filter((v) => v.re.test(c.bean?.varietal ?? '')).map((v) => v.id))).size;
+const rareOrigins = (s: Stats) => new Set(s.cups.flatMap((c) => c.countries.filter((k) => k.rare).map((k) => k.iso))).size;
+
+/** Which known processes a typed process means ("Anaerobic natural" → anaerobic and natural). */
+export const processIdsOf = (p?: string) => PROCESS.map((x) => x.id).filter((id) => processIs(id)(p));
+/** Which known varietals a typed varietal mentions. */
+export const varietalIdsOf = (v?: string) => (v ? VARIETALS.filter((x) => x.re.test(v)).map((x) => x.id) : []);
+
 /** Varietal names typed on a bag, split up ("Caturra, Castillo & Colombia"). */
 const varietalsOf = (b?: Bean) => (b?.varietal ?? '').split(/,|&|\/|\band\b|\+/i).map((x) => x.trim()).filter(Boolean);
 
@@ -230,6 +253,8 @@ const A2: Record<string, string> = {
   Tanzania: 'TZ', 'DR Congo': 'CD', Malawi: 'MW', Zambia: 'ZM', Zimbabwe: 'ZW', Cameroon: 'CM', "Côte d'Ivoire": 'CI',
   Madagascar: 'MG', Yemen: 'YE', India: 'IN', Nepal: 'NP', Myanmar: 'MM', Thailand: 'TH', Laos: 'LA', Vietnam: 'VN',
   China: 'CN', Taiwan: 'TW', Philippines: 'PH', Indonesia: 'ID', 'Timor-Leste': 'TL', 'Papua New Guinea': 'PG',
+  'United States': 'US', 'Central African Republic': 'CF', Guinea: 'GN', Togo: 'TG', Angola: 'AO', Ghana: 'GH', Nigeria: 'NG',
+  'Sierra Leone': 'SL', Mauritius: 'MU', 'Saudi Arabia': 'SA', Malaysia: 'MY', Australia: 'AU',
 };
 export const flag = (country: string) => {
   const code = A2[country];
@@ -240,6 +265,7 @@ const COUNTRY_PUNS: Record<string, string> = {
   Guatemala: 'Guat’s Up?', 'Costa Rica': 'Pura Vida', Panama: 'Panama-nia', Mexico: 'Holy Mole', Peru: 'Peru-se the Menu',
   Honduras: 'Hondu-rocks', Indonesia: 'Java the Hutt', Yemen: 'Mocha Original', India: 'Monsoon Season', Vietnam: 'Good Morning, Vietnam',
   Jamaica: 'Blue Mountain High', Tanzania: 'Peaberry Picker', 'Papua New Guinea': 'Highland Fling', China: 'Yunnan Know It', Thailand: 'Thai-d Over',
+  'United States': 'Aloha Kona', Australia: 'Flat White Down Under', 'Saudi Arabia': 'Khawlani Calling', 'Sierra Leone': 'Wild Thing',
 };
 export const countryBadgeId = (c: CoffeeCountry) => `country:${c.iso}`;
 export const countryBadgeName = (c: CoffeeCountry) => COUNTRY_PUNS[c.name] ?? `Passport Stamp: ${c.name}`;
@@ -309,17 +335,17 @@ export const BADGES: BadgeDef[] = [
   // Countries: a stamp each, then counts
   ...COFFEE_COUNTRIES.map((c) => B({
     id: countryBadgeId(c), group: 'countries', name: countryBadgeName(c), emoji: flag(c.name),
-    what: `Cups from ${c.name}. Levels up every 5.`, levels: true, count: (s) => count(s.cups, (x) => x.country?.iso === c.iso),
+    what: `Cups from ${c.name}. Levels up every 5.`, levels: true, count: (s) => count(s.cups, (x) => x.countries.some((k) => k.iso === c.iso)),
   })),
   ...([['tourist', 'Tourist', '🧳', 3], ['globe', 'Globetrotter', '🌍', 5], ['flyer', 'Frequent Flyer', '✈️', 10], ['world', 'Around the World in 80 Beans', '🎈', 20]] as const)
-    .map(([id, name, emoji, need]) => B({ id: `countries-${id}`, group: 'countries', name, emoji, need, what: `Coffee from ${need} countries`, count: (s) => new Set(s.cups.map((c) => c.country?.iso).filter(Boolean)).size })),
+    .map(([id, name, emoji, need]) => B({ id: `countries-${id}`, group: 'countries', name, emoji, need, what: `Coffee from ${need} countries`, count: (s) => new Set(s.cups.flatMap((c) => c.countries.map((k) => k.iso))).size })),
 
   // Areas
-  ...AREAS.map((a) => B({ id: `area:${a}`, group: 'areas', name: AREA_BADGES[a].name, emoji: AREA_BADGES[a].emoji, what: `Cups from ${a}. Levels up every 5.`, levels: true, count: (s) => count(s.cups, (c) => !!c.country && areaOf(c.country) === a) })),
-  B({ id: 'area-all', group: 'areas', name: 'Grand Tour', emoji: '🌐', what: 'Coffee from every area', need: AREAS.length, count: (s) => new Set(s.cups.filter((c) => c.country).map((c) => areaOf(c.country!))).size }),
+  ...AREAS.map((a) => B({ id: `area:${a}`, group: 'areas', name: AREA_BADGES[a].name, emoji: AREA_BADGES[a].emoji, what: `Cups from ${a}. Levels up every 5.`, levels: true, count: (s) => count(s.cups, (c) => c.countries.some((k) => areaOf(k) === a)) })),
+  B({ id: 'area-all', group: 'areas', name: 'Grand Tour', emoji: '🌐', what: 'Coffee from every area', need: AREAS.length, count: (s) => new Set(s.cups.flatMap((c) => c.countries.map(areaOf))).size }),
 
   // Regions
-  B({ id: 'region-first', group: 'regions', name: 'Region Hunter', emoji: '📍', what: 'A bag from a region on the bean map', count: (s) => any(s.bags.some((b) => findRegion(findCountry(b.originCountry), b.region))) }),
+  B({ id: 'region-first', group: 'regions', name: 'Region Hunter', emoji: '📍', what: 'A bag from a region on the bean map', count: (s) => any(s.bags.some((b) => findCountries(b.originCountry).some((c) => findRegion(c, b.region)))) }),
   B({ id: 'region-10', group: 'regions', name: 'Terroir-ific', emoji: '🗺️', what: 'Bags from 10 different regions', need: 10, count: (s) => distinct(s.bags.map((b) => (b.region ? `${b.originCountry}|${b.region}` : undefined))) }),
 
   // Varietals
@@ -388,6 +414,12 @@ export const BADGES: BadgeDef[] = [
     return any(s.out.some((c) => home.has(dayKey(c.at))));
   } }),
 
+  // Hidden finds: rare origins and varietals. Not shown until earned.
+  B({ id: 'rare-origin', group: 'rare', name: 'Un-bean-lievable find!', emoji: '🦄', ring: 'gold', what: `Coffee from a rare origin: one of ${COFFEE_COUNTRIES.filter((c) => c.rare).length} countries that grow only a tiny amount`, count: rareOrigins }),
+  B({ id: 'rare-origin-3', group: 'rare', name: 'Where have you bean all my life?', emoji: '💘', ring: 'gold', what: 'Coffee from 3 different rare origins', need: 3, count: rareOrigins }),
+  B({ id: 'rare-varietal', group: 'rare', name: 'One-in-a-bean-illion', emoji: '🍀', ring: 'gold', what: 'A rare varietal: stenophylla, eugenioides, Laurina, excelsa, Wush Wush, Sudan Rume or Mokka', count: rareVarietals }),
+  B({ id: 'rare-varietal-3', group: 'rare', name: 'Rare Breed', emoji: '🧬', ring: 'gold', what: '3 different rare varietals', need: 3, count: rareVarietals }),
+
   // Habits
   B({ id: 'streak-7', group: 'habits', name: 'Bean Every Day', emoji: '📅', what: 'Coffee 7 days in a row', need: 7, count: (s) => longestStreak(s.days) }),
   B({ id: 'streak-30', group: 'habits', name: 'Grind Never Stops', emoji: '🔁', what: 'Coffee 30 days in a row', need: 30, count: (s) => longestStreak(s.days) }),
@@ -407,7 +439,7 @@ export const badgeStates = (d: BadgeData): BadgeState[] => {
     const level = levelOf(def, n);
     return {
       def, count: n, unlocked, level,
-      tier: tierFor(def.levels ? (unlocked ? Math.max(level, 1) : 0) : def.need ?? 1),
+      tier: def.ring ?? tierFor(def.levels ? (unlocked ? Math.max(level, 1) : 0) : def.need ?? 1),
       next: def.levels ? (n < 5 ? 5 : level + 5) : undefined,
     };
   });
@@ -416,9 +448,10 @@ export const badgeStates = (d: BadgeData): BadgeState[] => {
 /** What "seen" is stored as: a levelled badge counts as new again at each level. */
 export const seenKey = (b: BadgeState) => (b.def.levels ? `${b.def.id}@${b.level}` : b.def.id);
 
-/** Badges close to unlocking or levelling up, nearest first. */
+/** Badges close to unlocking or levelling up, nearest first. Hidden ones are never given away. */
 export const nextUp = (states: BadgeState[], n = 3) =>
   states
+    .filter((b) => b.unlocked || !GROUPS.find((g) => g.key === b.def.group)?.hidden)
     .map((b) => {
       const target = b.unlocked ? b.next : b.def.need ?? 1;
       return target === undefined ? null : { b, left: target - b.count, target };

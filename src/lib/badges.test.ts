@@ -122,6 +122,20 @@ describe('tasting, cafés and habits', () => {
     expect(get(d, 'early').unlocked).toBe(true);
   });
 
+  it('keeps rare finds hidden until earned, then celebrates them', () => {
+    const beans = [bean('a', { originCountry: 'Brazil' })];
+    const plain = badgeStates(data({ beans, brews: [brew('a', day(0))] }));
+    expect(nextUp(plain, 50).some((x) => x.b.def.group === 'rare')).toBe(false);
+    const rare = [bean('h', { originCountry: 'Hawaii', varietal: 'Mokka' }), bean('s', { originCountry: 'Sierra Leone', varietal: 'Stenophylla' }), bean('m', { originCountry: 'Mauritius' })];
+    const d = data({ beans: rare, brews: rare.map((b, i) => brew(b.id, day(i))) });
+    expect(get(d, 'rare-origin')).toMatchObject({ unlocked: true, tier: 'gold' });
+    expect(get(d, 'rare-origin').def.name).toBe('Un-bean-lievable find!');
+    expect(get(d, 'rare-origin-3').unlocked).toBe(true);
+    expect(get(d, 'rare-varietal').count).toBe(2);
+    expect(get(d, 'country:840').def.name).toBe('Aloha Kona');
+    expect(get(d, 'country:840').def.emoji).toBe('🇺🇸');
+  });
+
   it('suggests what is closest to unlocking', () => {
     const beans = [bean('a')];
     const d = data({ beans, brews: Array.from({ length: 4 }, (_, i) => brew('a', day(i))) });
