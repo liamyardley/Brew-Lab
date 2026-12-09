@@ -25,6 +25,8 @@ export interface Bean {
   isActive: boolean;
   /** Tried somewhere else (e.g. at a café) and saved to buy later; not on the shelf yet. */
   wishlist?: boolean;
+  /** bArIsta's latest starting recipe or refine for this bean, one per method, kept so it isn't paid for twice. */
+  recipes?: Partial<Record<MethodKind, SavedRecipe>>;
   createdAt: string;
   updatedAt: string;
 }
@@ -148,6 +150,29 @@ export interface NextSettings {
 export type ReasonKey = 'dose' | 'out' | 'grind' | 'temp' | 'time' | 'profile';
 export type Reasons = Partial<Record<ReasonKey, string>>;
 
+/** A recipe bArIsta suggested before brewing; anything left out stays as it is. */
+export interface BaristaRecipe extends NextSettings {
+  timeS?: number;
+  /** One short reason per setting, tied to your brews or the bean. */
+  reasons?: Reasons;
+  /** A profile you already have, by name. */
+  profile?: string;
+  technique?: string;
+  why?: string;
+  cost?: number;
+}
+
+/** A starting recipe or refine, saved on the bean. */
+export interface SavedRecipe {
+  kind: 'start' | 'refine';
+  recipe: BaristaRecipe;
+  brewerId?: string;
+  /** The grind only applies on this grinder. */
+  grinderId?: string;
+  at: string;
+  dismissed?: boolean;
+}
+
 export interface BaristaAdvice {
   /** The one change to make (two at most). */
   change: string;
@@ -161,6 +186,8 @@ export interface BaristaAdvice {
   reasons?: Reasons;
   at: string;
   cost?: number;
+  /** Hidden from the new brew form's reminder (still shown on the brew's own page). */
+  dismissed?: boolean;
 }
 
 export interface Tasting {

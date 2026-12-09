@@ -3,7 +3,7 @@
 // so the advice is about your setup, not coffee in general.
 // See docs/BARISTA_PLAN.md section 4.
 
-import type { BaristaAdvice, Bean, Brew, Brewer, Grinder, MethodKind, NextSettings, Profile, ReasonKey, Reasons } from './types';
+import type { BaristaAdvice, BaristaRecipe, Bean, Brew, Brewer, Grinder, MethodKind, NextSettings, Profile, ReasonKey, Reasons, SavedRecipe } from './types';
 import { METHODS, describeStages } from './profiles';
 import { BALANCE, BOTTLENECKS } from './tasting';
 import { formatGrind, snapGrind } from './grind';
@@ -140,16 +140,7 @@ const num = { type: ['number', 'null'] };
 
 // ---- Starting recipe ------------------------------------------------------------
 
-export interface StartingRecipe extends NextSettings {
-  timeS?: number;
-  /** One short reason per setting, tied to your brews or the bean. */
-  reasons?: Reasons;
-  /** A profile you already have, by name. */
-  profile?: string;
-  technique?: string;
-  why?: string;
-  cost?: number;
-}
+export type StartingRecipe = BaristaRecipe;
 
 const RECIPE_SCHEMA = {
   name: 'starting_recipe',
@@ -298,3 +289,48 @@ export const dialIn = async (key: string, brew: Brew, c: AdviceInput, allGrinder
 
 /** Has this brew been tasted enough for advice to mean something? */
 export const canAdvise = (b: Brew) => b.tasting?.stars !== undefined || !!b.tasting?.bottleneck;
+
+// ---- Advice kept as a reminder ---------------------------------------------------
+
+/** True when a brew used every suggested setting (the grind only counts on the same grinder). */
+export const usedSettings = (next: NextSettings, grinderId: string | undefined, b: Brew): boolean => {
+  let compared = 0;
+  for (const k of ['doseG', 'outG', 'grindSetting', 'waterTempC'] as const) {
+    if (next[k] === undefined) continue;
+    if (k === 'grindSetting' && b.grinderId !== grinderId) continue;
+    if (b[k] !== next[k]) return false;
+    compared++;
+  }
+  return compared > 0;
+};
+
+/** True when a later brew followed a brew's dial-in advice. */
+export const followedAdvice = (advised: Brew, later: Brew): boolean =>
+  !!advised.advice && usedSettings(advised.advice.next, advised.grinderId, later);
+
+/**
+ * The advice to remind you of on the new brew form: from the brew you're repeating
+ * if it has some, otherwise the newest advice for this bean and method. It stays
+ * until you dismiss it, newer advice replaces it, or a later brew follows it.
+ * `since` counts the brews of this bean and method logged after it.
+ */
+export const adviceReminder = (brews: Brew[], sourceId?: string): { brew: Brew; since: number } | null => {
+  const sorted = brews.slice().sort((a, b) => b.brewedAt.localeCompare(a.brewedAt));
+  const source = sourceId ? sorted.find((b) => b.id === sourceId && b.advice && !b.advice.dismissed) : undefined;
+  const advised = source ?? sorted.find((b) => b.advice);
+  if (!advised?.advice || advised.advice.dismissed) return null;
+  const later = sorted.filter((b) => b.brewedAt > advised.brewedAt);
+  if (!source && later.some((b) => followedAdvice(advised, b))) return null;
+  return { brew: advised, since: later.length };
+};
+
+/**
+ * The saved starting recipe or refine to show for this bean and method: kept until
+ * you dismiss it, ask again, or log a brew that used it (then dial-in help takes over).
+ */
+export const savedRecipeFor = (bean: Bean | undefined, method: MethodKind, brews: Brew[]): SavedRecipe | null => {
+  const saved = bean?.recipes?.[method];
+  if (!saved || saved.dismissed) return null;
+  const used = brews.some((b) => b.beanId === bean!.id && b.method === method && b.brewedAt > saved.at && usedSettings(saved.recipe, saved.grinderId, b));
+  return used ? null : saved;
+};

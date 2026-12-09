@@ -477,5 +477,16 @@ details.cafe-card > summary .chev { transition: transform 0.15s; color: var(--mu
 .barista-panel .tip-who { display: none; }
 .barista-panel .tip-line .icon-btn { margin-top: -6px; }
 .barista-buttons { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
-.barista-buttons .btn { width: 100%; justify-content: center; min-height: 44px; padding: 0 8px; white-space: nowrap; background: var(--surface); }
+/* Latte pills: a step deeper than the panel in light mode; the dark surface in dark mode. */
+.barista-buttons .btn { width: 100%; justify-content: center; gap: 6px; min-height: 44px; padding: 0 8px; white-space: nowrap; border-radius: 999px;
+  font-weight: 650; background: #d6ab80; border-color: transparent; color: #4f2607; }
 .barista-buttons .btn:disabled { opacity: 0.55; }
+/* Emoji: pastel for bArIsta's own marks (💡 ✨ 🔧), tinted to the theme for what it says (☕ 📖 📌). */
+.pastel { filter: saturate(0.72); }
+.themed { filter: grayscale(1) sepia(1) saturate(2.4) hue-rotate(-12deg) brightness(0.8); }
+.barista-panel .tiny .themed { font-size: 0.9rem; }
+@media (prefers-color-scheme: dark) {
+  .barista-buttons .btn { background: var(--surface); border-color: var(--line); color: var(--text); }
+  .pastel { filter: saturate(0.7) brightness(1.05); }
+  .themed { filter: grayscale(1) sepia(1) saturate(2.6) hue-rotate(-8deg) brightness(1.15); }
+}

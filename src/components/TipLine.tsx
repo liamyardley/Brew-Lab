@@ -80,7 +80,7 @@ export const TipLine = ({ beanId, method, brewerId, grinderId }: {
   };
   return (
     <div className="tip-line" role="note">
-      <span className="tip-mark" aria-hidden="true">{line.isFact ? '💡' : '☕'}</span>
+      <span className="tip-mark themed" aria-hidden="true">{line.isFact ? '📖' : '☕'}</span>
       <div className="tip-text small"><span className="tip-who">bArIsta</span> {line.text}</div>
       <button type="button" className="icon-btn sm" aria-label="Dismiss, show another" onClick={dismiss}><Icon name="x" size={16} /></button>
     </div>

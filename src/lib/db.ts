@@ -2,7 +2,7 @@
 // the functions here so bean weights stay consistent with the brew log.
 
 import Dexie, { type EntityTable } from 'dexie';
-import type { BaristaAdvice, Bean, Brew, Brewer, CafeTasting, DrinkRecipe, Grinder, MethodKind, Profile, Tasting } from './types';
+import type { BaristaAdvice, Bean, Brew, Brewer, CafeTasting, DrinkRecipe, Grinder, MethodKind, Profile, SavedRecipe, Tasting } from './types';
 import { mergeNotes, normaliseDrink, normaliseTasting } from './tasting';
 import { BUILT_IN_PROFILES } from './profiles';
 import { normaliseCountry } from './origins';
@@ -213,6 +213,28 @@ const discoverNotes = async (beanId: string, notes: string[]) => {
 
 /** Keep bArIsta's dial-in advice with the brew it was about. */
 export const saveAdvice = (brewId: string, advice: BaristaAdvice) => db.brews.update(brewId, { advice, updatedAt: nowIso() });
+
+/** Keep bArIsta's latest starting recipe or refine on the bean, replacing the last one for this method. */
+export const saveBeanRecipe = async (beanId: string, method: MethodKind, saved: SavedRecipe) => {
+  const bean = await db.beans.get(beanId);
+  if (!bean) return;
+  await db.beans.update(beanId, { recipes: { ...bean.recipes, [method]: saved }, updatedAt: nowIso() });
+};
+
+/** Hide the saved recipe on the new brew form. */
+export const dismissBeanRecipe = async (beanId: string, method: MethodKind) => {
+  const bean = await db.beans.get(beanId);
+  const saved = bean?.recipes?.[method];
+  if (!bean || !saved) return;
+  await db.beans.update(beanId, { recipes: { ...bean.recipes, [method]: { ...saved, dismissed: true } }, updatedAt: nowIso() });
+};
+
+/** Stop reminding about a brew's advice on the new brew form. The advice itself is kept. */
+export const dismissAdvice = async (brewId: string) => {
+  const brew = await db.brews.get(brewId);
+  if (!brew?.advice) return;
+  await db.brews.update(brewId, { advice: { ...brew.advice, dismissed: true }, updatedAt: nowIso() });
+};
 
 /** Update only the tasting of a brew (used by the quick rating on the brew page). */
 export const saveTasting = async (brewId: string, tasting: Tasting) =>

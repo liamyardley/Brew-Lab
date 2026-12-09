@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import type { Bean, Brew, Brewer, Grinder, Profile } from './types';
-import { buildContext, canAdvise, cleanSettings, describePlanned, dialIn, PERSONA, refineRecipe, startingRecipe, type AdviceInput } from './advice';
+import { adviceReminder, buildContext, savedRecipeFor, canAdvise, followedAdvice, cleanSettings, describePlanned, dialIn, PERSONA, refineRecipe, startingRecipe, type AdviceInput } from './advice';
 import { adviceToApply, brewAgainUrl } from '../components/BrewAdvice';
-import { BrewDB, db, saveAdvice, saveBean, saveBrew, useDatabase } from './db';
+import { BrewDB, db, dismissAdvice, dismissBeanRecipe, saveBeanRecipe, saveAdvice, saveBean, saveBrew, useDatabase } from './db';
 
 const NOW = new Date('2026-12-08T08:00:00');
 const bean: Bean = {
@@ -146,5 +146,68 @@ describe('carrying dial-in advice into the next brew', () => {
 describe('cleanSettings', () => {
   it('leaves cold brew without a temperature', () => {
     expect(cleanSettings({ doseG: 100, outG: 1000, tempC: 20 }, 'coldbrew')).toEqual({ doseG: 100, outG: 1000 });
+  });
+});
+
+describe('advice kept as a reminder', () => {
+  const advice = { change: 'Grind finer', why: 'Sour', expect: 'Sweeter', next: { grindSetting: 3.2, outG: 40 }, at: '' };
+  const advised = brew('a', { brewedAt: '2026-12-05T08:00:00.000Z', advice });
+
+  it('stays after later brews that ignored it, counting them', () => {
+    const later = brew('b', { brewedAt: '2026-12-06T08:00:00.000Z' });
+    expect(adviceReminder([later, advised])).toEqual({ brew: advised, since: 1 });
+  });
+  it('goes once a later brew follows it, unless you are repeating the advised brew', () => {
+    const followed = brew('b', { brewedAt: '2026-12-06T08:00:00.000Z', grindSetting: 3.2, outG: 40 });
+    expect(followedAdvice(advised, followed)).toBe(true);
+    expect(adviceReminder([advised, followed])).toBeNull();
+    expect(adviceReminder([advised, followed], 'a')?.brew.id).toBe('a');
+  });
+  it('ignores the grind on another grinder, and needs something to compare', () => {
+    const other = brew('b', { grinderId: 'other', grindSetting: 9, outG: 40 });
+    expect(followedAdvice(advised, other)).toBe(true);
+    const grindOnly = brew('c', { advice: { ...advice, next: { grindSetting: 3.2 } } });
+    expect(followedAdvice(grindOnly, brew('d', { grinderId: 'other' }))).toBe(false);
+  });
+  it('newer advice replaces older, and a dismissed one shows nothing', () => {
+    const newer = brew('n', { brewedAt: '2026-12-07T08:00:00.000Z', advice: { ...advice, change: 'Longer' } });
+    expect(adviceReminder([advised, newer])?.brew.id).toBe('n');
+    expect(adviceReminder([advised, { ...newer, advice: { ...newer.advice!, dismissed: true } }])).toBeNull();
+  });
+  it('dismissing keeps the advice on the brew', async () => {
+    useDatabase(new BrewDB(`test-${Math.random()}`));
+    await db.brews.add(advised);
+    await dismissAdvice('a');
+    const saved = await db.brews.get('a');
+    expect(saved?.advice?.change).toBe('Grind finer');
+    expect(saved?.advice?.dismissed).toBe(true);
+  });
+});
+
+describe('starting recipes and refines saved on the bean', () => {
+  const saved = { kind: 'start' as const, recipe: { doseG: 18, outG: 40, grindSetting: 3.0 }, grinderId: 'opus', at: '2026-12-05T08:00:00.000Z' };
+  const withRecipe = { ...bean, recipes: { espresso: saved } };
+
+  it('shows the saved one for that method only', () => {
+    expect(savedRecipeFor(withRecipe, 'espresso', [])).toBe(saved);
+    expect(savedRecipeFor(withRecipe, 'filter', [])).toBeNull();
+  });
+  it('goes once a later brew used it, but not for an earlier or different brew', () => {
+    expect(savedRecipeFor(withRecipe, 'espresso', [brew('x', { brewedAt: '2026-12-06T08:00:00.000Z', outG: 40, grindSetting: 3.0 })])).toBeNull();
+    expect(savedRecipeFor(withRecipe, 'espresso', [brew('y', { brewedAt: '2026-12-04T08:00:00.000Z', outG: 40, grindSetting: 3.0 })])).toBe(saved);
+    expect(savedRecipeFor(withRecipe, 'espresso', [brew('z', { brewedAt: '2026-12-06T08:00:00.000Z' })])).toBe(saved);
+  });
+  it('is kept on the bean through edits, replaced by a new answer, and dismissable', async () => {
+    useDatabase(new BrewDB(`test-${Math.random()}`));
+    await db.open();
+    const id = await saveBean({ name: 'A', roaster: 'R', initialWeightG: 250, roasterNotes: [], discoveredNotes: [], isActive: true });
+    await saveBeanRecipe(id, 'espresso', saved);
+    await saveBean({ id, name: 'A renamed', roaster: 'R', initialWeightG: 250, roasterNotes: [], discoveredNotes: [], isActive: true });
+    expect((await db.beans.get(id))?.recipes?.espresso?.recipe.outG).toBe(40);
+    await saveBeanRecipe(id, 'espresso', { ...saved, kind: 'refine', recipe: { outG: 42 } });
+    await dismissBeanRecipe(id, 'espresso');
+    const b = await db.beans.get(id);
+    expect(b?.recipes?.espresso).toMatchObject({ kind: 'refine', dismissed: true });
+    expect(savedRecipeFor(b, 'espresso', [])).toBeNull();
   });
 });

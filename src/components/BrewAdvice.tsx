@@ -1,9 +1,9 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useLiveQuery } from 'dexie-react-hooks';
-import { db, saveAdvice } from '../lib/db';
+import { db, dismissAdvice, dismissBeanRecipe, saveAdvice, saveBeanRecipe } from '../lib/db';
 import { getKey } from '../lib/barista';
-import { canAdvise, dialIn, refineRecipe, startingRecipe, type AdviceInput, type Planned, type StartingRecipe } from '../lib/advice';
+import { adviceReminder, canAdvise, savedRecipeFor, dialIn, refineRecipe, startingRecipe, type AdviceInput, type Planned, type StartingRecipe } from '../lib/advice';
 import { formatGrind } from '../lib/grind';
 import { formatDuration, relativeDay } from '../lib/util';
 import { Icon } from './Icon';
@@ -81,22 +81,24 @@ export const StartingRecipeCard = ({ method, beanId, brewerId, grinderId, planne
   const data = useAdviceData();
   const [busy, setBusy] = useState<'start' | 'refine' | null>(null);
   const [error, setError] = useState('');
-  const [result, setResult] = useState<{ for: string; kind: 'start' | 'refine'; r: StartingRecipe } | null>(null);
   const key = getKey();
-  const forKey = `${beanId}|${method}|${brewerId}|${grinderId}`;
-  if (!key || !data || !beanId || !brewerId) return null;
+  if (!data || !beanId) return null;
   const bean = data.beans.find((b) => b.id === beanId);
   if (!bean) return null;
+  // The answer lives on the bean, so it's there next time too and never paid for twice.
+  const saved = savedRecipeFor(bean, method, data.brews);
+  if (!key && !saved) return null;
   const grinder = data.grinders.find((g) => g.id === grinderId);
   const input: AdviceInput = { method, bean, brewer: data.brewers.find((b) => b.id === brewerId), grinder, brews: data.brews, profiles: data.profiles };
   const canRefine = !!planned.doseG && !!planned.outG;
 
   const ask = async (kind: 'start' | 'refine') => {
+    if (!key) return;
     setError('');
     setBusy(kind);
     try {
-      const r = kind === 'start' ? await startingRecipe(key, input, data.grinders) : await refineRecipe(key, input, planned, data.grinders);
-      setResult({ for: forKey, kind, r });
+      const recipe = kind === 'start' ? await startingRecipe(key, input, data.grinders) : await refineRecipe(key, input, planned, data.grinders);
+      await saveBeanRecipe(beanId, method, { kind, recipe, brewerId, grinderId, at: new Date().toISOString() });
     } catch (e) {
       setError(message(e));
     } finally {
@@ -104,33 +106,43 @@ export const StartingRecipeCard = ({ method, beanId, brewerId, grinderId, planne
     }
   };
 
-  const shown = result?.for === forKey ? result : null;
-  const r = shown?.r;
+  const r = saved?.recipe;
+  const savedGrinder = data.grinders.find((g) => g.id === saved?.grinderId);
+  const grindHere = !saved?.grinderId || saved.grinderId === grinderId;
+  const savedBrewer = saved?.brewerId && saved.brewerId !== brewerId ? data.brewers.find((b) => b.id === saved.brewerId) : undefined;
+  const label = saved?.kind === 'refine' ? 'Refined settings' : 'Starting recipe';
   return (
     <div className="scan-card">
-      {!r && !busy && (
+      {!r && !busy && key && brewerId && (
         <div className="barista-buttons">
-          <button type="button" className="btn soft" onClick={() => ask('start')} aria-label="Ask bArIsta for a starting recipe">✨ Starting recipe</button>
-          <button type="button" className="btn soft" onClick={() => ask('refine')} disabled={!canRefine}
-            aria-label={canRefine ? 'Ask bArIsta to refine the settings you’ve entered' : 'Refine settings: add a dose and yield first'}>🔧 Refine settings</button>
+          <button type="button" className="btn barista-btn" onClick={() => ask('start')} aria-label="Ask bArIsta for a starting recipe"><span className="pastel" aria-hidden="true">✨</span> Starting recipe</button>
+          <button type="button" className="btn barista-btn" onClick={() => ask('refine')} disabled={!canRefine}
+            aria-label={canRefine ? 'Ask bArIsta to refine the settings you’ve entered' : 'Refine settings: add a dose and yield first'}><span className="pastel" aria-hidden="true">🔧</span> Refine settings</button>
         </div>
       )}
       {busy && <Thinking />}
       {error && <div className="error-text small" style={{ marginTop: 6 }}>{error}</div>}
-      {r && !busy && shown && (
+      {r && saved && !busy && (
         <div className="stack" style={{ gap: 6 }}>
-          <div className="tiny muted">{shown.kind === 'refine' ? 'Refined from your settings' : 'Starting recipe'}</div>
-          <div className="small"><span className="tip-who">bArIsta</span> <span className="strong">{describeSettings(r, grinder)}</span>{r.profile && <> · profile “{r.profile}”</>}</div>
+          <div className="tiny muted">
+            <span className="tip-mark themed" aria-hidden="true">{saved.kind === 'refine' ? '🔧' : '✨'}</span> {label} · saved {relativeDay(saved.at)}
+            {savedBrewer && <> · for the {savedBrewer.name}</>}
+          </div>
+          <div className="small"><span className="tip-who">bArIsta</span> <span className="strong">{describeSettings(r, savedGrinder ?? grinder)}</span>{r.profile && <> · profile “{r.profile}”</>}</div>
           {r.why && <div className="small">{r.why}</div>}
-          <ReasonList s={r} reasons={r.reasons} grinder={grinder} profile={r.profile} method={method} />
+          <ReasonList s={r} reasons={r.reasons} grinder={savedGrinder ?? grinder} profile={r.profile} method={method} />
           {r.technique && <div className="small"><span className="muted">Technique:</span> {r.technique}</div>}
+          {!grindHere && r.grindSetting !== undefined && (
+            <div className="tiny muted">The grind was for the {savedGrinder?.name ?? 'grinder chosen then'}, so it isn’t applied here.</div>
+          )}
           <div className="row tiny" style={{ gap: 10 }}>
             {r.cost ? <span>{cost(r.cost)}</span> : null}
-            <ReportAnswer what={shown.kind === 'refine' ? 'refined settings' : 'starting recipe'} text={[describeSettings(r, grinder), r.why, ...Object.entries(r.reasons ?? {}).map(([k, v]) => `${k}: ${v}`), r.technique].filter(Boolean).join('\n')} />
+            <ReportAnswer what={saved.kind === 'refine' ? 'refined settings' : 'starting recipe'} text={[describeSettings(r, savedGrinder ?? grinder), r.why, ...Object.entries(r.reasons ?? {}).map(([k, v]) => `${k}: ${v}`), r.technique].filter(Boolean).join('\n')} />
           </div>
           <div className="row" style={{ gap: 8 }}>
-            <button type="button" className="btn primary sm" onClick={() => { onUse(r); setResult(null); }}>Use this</button>
-            <button type="button" className="btn ghost sm" onClick={() => setResult(null)}>Dismiss</button>
+            <button type="button" className="btn primary sm" onClick={() => onUse(grindHere ? r : { ...r, grindSetting: undefined })}>Use this</button>
+            <button type="button" className="btn ghost sm" onClick={() => void dismissBeanRecipe(beanId, method)}
+              title="Hide it and ask again if you like (it stays saved on the bean)">Dismiss</button>
           </div>
         </div>
       )}
@@ -162,24 +174,30 @@ export const changeList = (n: NextSettings, method: MethodKind, grinder?: Grinde
  * bArIsta's saved dial-in advice, shown on the new brew form while you set
  * up: from the brew you're repeating, or your last brew of this bean.
  */
-export const AdviceOnForm = ({ brewId, current, grinderId, onApply }: {
-  brewId?: string; current: NextSettings; grinderId?: string; onApply: (n: NextSettings) => void;
+export const AdviceOnForm = ({ beanId, method, sourceId, current, grinderId, onApply }: {
+  beanId?: string; method: MethodKind; sourceId?: string; current: NextSettings; grinderId?: string; onApply: (n: NextSettings) => void;
 }) => {
-  const brew = useLiveQuery(async () => (brewId ? (await db.brews.get(brewId)) ?? null : null), [brewId]);
+  const found = useLiveQuery(async () => {
+    if (!beanId) return null;
+    const brews = await db.brews.where('beanId').equals(beanId).filter((b) => b.method === method).toArray();
+    return adviceReminder(brews, sourceId);
+  }, [beanId, method, sourceId]);
   const grinders = useLiveQuery(() => db.grinders.toArray(), []);
-  const [hidden, setHidden] = useState<string | undefined>();
-  if (!brew?.advice || hidden === brew.id) return null;
-  const a = brew.advice;
+  if (!found) return null;
+  const { brew, since } = found;
+  const a = brew.advice!;
   const grinder = grinders?.find((g) => g.id === brew.grinderId);
   const sameGrinder = !!grinderId && grinderId === brew.grinderId;
   const todo = adviceToApply(a.next, current, sameGrinder);
   const pending = Object.keys(todo).length > 0;
+  const when = `from your brew ${relativeDay(brew.brewedAt)}${since ? ` · ${since} brew${since === 1 ? '' : 's'} since` : ''}`;
 
   return (
     <div className="scan-card">
       <div className="row" style={{ alignItems: 'flex-start' }}>
-        <div className="tiny muted" style={{ flex: 1 }}>bArIsta’s advice after your brew {relativeDay(brew.brewedAt)}</div>
-        <button type="button" className="icon-btn sm" aria-label="Hide advice" onClick={() => setHidden(brew.id)} style={{ marginTop: -6 }}><Icon name="x" size={16} /></button>
+        <div className="tiny muted" style={{ flex: 1 }}><span className="tip-mark themed" aria-hidden="true">📌</span> Reminder {when}</div>
+        <button type="button" className="icon-btn sm" aria-label="Dismiss this reminder" title="Dismiss (the advice stays on that brew)"
+          onClick={() => void dismissAdvice(brew.id)} style={{ marginTop: -6 }}><Icon name="x" size={16} /></button>
       </div>
       <div className="stack" style={{ gap: 6 }}>
         <div className="small"><span className="tip-who">bArIsta</span> <span className="strong">{a.change}</span></div>
