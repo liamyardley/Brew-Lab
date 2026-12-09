@@ -109,10 +109,10 @@ export const StartingRecipeCard = ({ method, beanId, brewerId, grinderId, planne
   return (
     <div className="scan-card">
       {!r && !busy && (
-        <div className="row" style={{ gap: 8, flexWrap: 'wrap' }}>
-          <button type="button" className="btn soft sm" onClick={() => ask('start')}>✨ Starting recipe</button>
-          <button type="button" className="btn soft sm" onClick={() => ask('refine')} disabled={!canRefine}
-            title={canRefine ? 'bArIsta checks the settings you’ve entered' : 'Add a dose and yield first'}>🔧 Refine my settings</button>
+        <div className="barista-buttons">
+          <button type="button" className="btn soft" onClick={() => ask('start')} aria-label="Ask bArIsta for a starting recipe">✨ Starting recipe</button>
+          <button type="button" className="btn soft" onClick={() => ask('refine')} disabled={!canRefine}
+            aria-label={canRefine ? 'Ask bArIsta to refine the settings you’ve entered' : 'Refine settings: add a dose and yield first'}>🔧 Refine settings</button>
         </div>
       )}
       {busy && <Thinking />}

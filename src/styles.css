@@ -465,3 +465,17 @@ details.cafe-card > summary .chev { transition: transform 0.15s; color: var(--mu
 .prose ul, .prose ol { padding-left: 20px; }
 .prose li { margin-bottom: 4px; }
 .prose .link-list { list-style: none; padding: 0; }
+
+/* ---- bArIsta panel on the new brew form: tip, advice and AI buttons together ---- */
+.barista-panel { display: flex; flex-direction: column; gap: 0; padding: 10px 12px 12px; border-radius: var(--radius);
+  background: var(--accent-soft); border: 1px solid color-mix(in srgb, var(--accent) 30%, transparent); }
+.barista-panel:not(:has(.tip-line, .scan-card)) { display: none; }
+.barista-head { font-weight: 800; color: var(--accent); font-size: 0.95rem; display: flex; align-items: center; gap: 6px; margin-bottom: 4px; }
+/* Inside the panel, each part is a plain section, not its own box. */
+.barista-panel > .tip-line, .barista-panel > .scan-card { background: none; border: 0; border-radius: 0; padding: 8px 0 0; box-shadow: none; }
+.barista-panel > .tip-line + .scan-card, .barista-panel > .scan-card + .scan-card { border-top: 1px solid color-mix(in srgb, var(--accent) 20%, transparent); margin-top: 8px; padding-top: 10px; }
+.barista-panel .tip-who { display: none; }
+.barista-panel .tip-line .icon-btn { margin-top: -6px; }
+.barista-buttons { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.barista-buttons .btn { width: 100%; justify-content: center; min-height: 44px; padding: 0 8px; white-space: nowrap; background: var(--surface); }
+.barista-buttons .btn:disabled { opacity: 0.55; }

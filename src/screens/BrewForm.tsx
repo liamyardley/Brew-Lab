@@ -291,16 +291,16 @@ export const BrewForm = () => {
             </Link>
           )}
         </Field>
-        {!editId && <TipLine beanId={draft.beanId} method={method} brewerId={draft.brewerId} grinderId={draft.grinderId} />}
         {!editId && (
+        <section className="barista-panel" aria-label="bArIsta">
+          <div className="barista-head"><span aria-hidden="true">☕</span> bArIsta</div>
+          <TipLine beanId={draft.beanId} method={method} brewerId={draft.brewerId} grinderId={draft.grinderId} />
           <AdviceOnForm
             brewId={sourceId ?? lastForBean?.id}
             current={{ doseG: draft.doseG, outG: draft.outG, grindSetting: draft.grindSetting, waterTempC: draft.waterTempC }}
             grinderId={draft.grinderId}
             onApply={(n) => { set(n); toast('bArIsta’s suggested settings applied'); }}
           />
-        )}
-        {!editId && (
           <StartingRecipeCard
             method={method} beanId={draft.beanId} brewerId={draft.brewerId} grinderId={draft.grinderId}
             planned={{
@@ -319,6 +319,7 @@ export const BrewForm = () => {
               toast('bArIsta’s recipe filled in');
             }}
           />
+        </section>
         )}
       </div>
 
