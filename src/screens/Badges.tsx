@@ -43,16 +43,24 @@ const progressText = (b: BadgeState) => {
   return 'Earned';
 };
 
-// ---- New-badge notice ---------------------------------------------------------
+// ---- New-badge pop-up ---------------------------------------------------------
+
+/** "Level 3 · Silver", "Hidden find", or nothing for a plain one-off badge. */
+const earnedLine = (b: BadgeState) => {
+  if (b.def.group === 'rare') return 'Hidden find!';
+  if (b.def.levels && b.level > 1) return `Level ${b.level}`;
+  return '';
+};
 
 /**
- * A small pill above the nav when something new is earned, anywhere in the
- * app. The first time ever, it says how many badges your log already earns.
+ * When something new is earned, anywhere in the app, a sheet slides up listing
+ * every badge just earned (like Untappd). The first time ever, it lists what
+ * your log has already earned.
  */
 export const BadgeNotice = () => {
   const data = useBadgeData();
   const { pathname } = useLocation();
-  const [msg, setMsg] = useState<string | null>(null);
+  const [fresh, setFresh] = useState<{ first: boolean; list: BadgeState[] } | null>(null);
 
   useEffect(() => {
     if (!data || pathname === '/badges') return; // the page itself marks things seen
@@ -61,29 +69,45 @@ export const BadgeNotice = () => {
     const seen = loadSeen();
     if (seen === null) {
       saveSeen(keys);
-      if (earned.length) setMsg(`Your log has already earned ${earned.length} badge${earned.length === 1 ? '' : 's'}`);
+      if (earned.length) setFresh({ first: true, list: earned });
       return;
     }
-    const fresh = earned.filter((b) => !seen.has(seenKey(b)));
-    if (!fresh.length) return;
+    const list = earned.filter((b) => !seen.has(seenKey(b)));
+    if (!list.length) return;
     saveSeen(new Set([...seen, ...keys]));
-    const one = fresh[0];
-    setMsg(fresh.length > 1
-      ? `${fresh.length} new badges`
-      : one.def.levels && one.level > 1 ? `Level up: ${one.def.emoji} ${one.def.name} ×${one.level}` : `New badge: ${one.def.emoji} ${one.def.name}`);
+    // Hidden finds first, then the rest in badge order. Adds to anything still open.
+    setFresh((prev) => {
+      const all = [...(prev?.list ?? []), ...list.filter((b) => !prev?.list.some((p) => p.def.id === b.def.id))];
+      return { first: prev?.first ?? false, list: all.sort((x, y) => Number(y.def.group === 'rare') - Number(x.def.group === 'rare')) };
+    });
   }, [data, pathname]);
 
-  useEffect(() => {
-    if (!msg) return;
-    const t = window.setTimeout(() => setMsg(null), 8000);
-    return () => window.clearTimeout(t);
-  }, [msg]);
-
-  if (!msg || pathname === '/badges') return null;
+  if (!fresh || pathname === '/badges') return null;
+  const close = () => setFresh(null);
+  const n = fresh.list.length;
+  const title = fresh.first
+    ? `Your log has already earned ${n} badge${n === 1 ? '' : 's'}`
+    : n === 1 ? (fresh.list[0].def.levels && fresh.list[0].level > 1 ? 'Level up!' : 'New badge!') : `${n} new badges!`;
   return (
-    <div className="badge-notice" role="status">
-      <Link to="/badges" onClick={() => setMsg(null)} style={{ color: 'inherit', textDecoration: 'none' }}>🏅 {msg}</Link>
-      <button type="button" className="icon-btn sm" aria-label="Close" onClick={() => setMsg(null)}><Icon name="x" size={16} /></button>
+    <div className="sheet-backdrop" onClick={close}>
+      <div className="sheet card earned-sheet" role="dialog" aria-label={title} onClick={(e) => e.stopPropagation()}>
+        <div className="earned-title">🏅 {title}</div>
+        <ul className="earned-list">
+          {fresh.list.map((b) => (
+            <li key={b.def.id}>
+              <Coin b={b} size={48} />
+              <div style={{ minWidth: 0 }}>
+                <div className="strong">{b.def.name}{earnedLine(b) && <span className={`earned-tag${b.def.group === 'rare' ? ' rare' : ''}`}>{earnedLine(b)}</span>}</div>
+                <div className="small muted">{b.def.what}</div>
+              </div>
+            </li>
+          ))}
+        </ul>
+        <div className="row" style={{ gap: 8, width: '100%' }}>
+          <Link to="/badges" className="btn soft" style={{ flex: 1 }} onClick={close}>See all badges</Link>
+          <button type="button" className="btn primary" style={{ flex: 1 }} onClick={close}>Nice!</button>
+        </div>
+      </div>
     </div>
   );
 };

@@ -4,7 +4,7 @@
 // See docs/BARISTA_PLAN.md section 4.
 
 import type { BaristaAdvice, BaristaRecipe, Bean, Brew, Brewer, Grinder, MethodKind, NextSettings, Profile, ReasonKey, Reasons, SavedRecipe } from './types';
-import { METHODS, describeStages } from './profiles';
+import { METHODS, describeStages, pressureControl } from './profiles';
 import { BALANCE, BOTTLENECKS } from './tasting';
 import { formatGrind, snapGrind } from './grind';
 import { daysOffRoast } from './util';
@@ -65,13 +65,22 @@ const describeBrew = (b: Brew, grinders: Grinder[]) => {
 };
 
 /** The facts bArIsta gets: kit, bean, and the brews that matter. */
+/** What a machine without full pressure control can do, so bArIsta doesn't suggest profiles it can't run. */
+const machineNote = (b: Brewer) => {
+  const c = pressureControl(b);
+  if (c === 'profile') return '';
+  return c === 'preinfusion'
+    ? ` (fixed ${b.pumpBar ?? 9} bar pump with adjustable pre-infusion only: no pressure profiles; set profile to null)`
+    : ` (fixed ${b.pumpBar ?? 9} bar pump, no pressure control: no pressure profiles; set profile to null)`;
+};
+
 export const buildContext = (c: AdviceInput, grinders: Grinder[] = c.grinder ? [c.grinder] : []): string => {
   const m = METHODS[c.method];
   const b = c.bean;
   const days = daysOffRoast(b.roastDate, c.now ?? new Date());
   const lines = [
     `METHOD: ${m.label} (“${m.outLabel.toLowerCase()}” is ${c.method === 'espresso' ? 'the yield in the cup' : 'the total water'})`,
-    `KIT: brewer ${c.brewer ? `${c.brewer.name}${c.brewer.manualLever ? ' (manual lever, no boiler: needs preheating)' : ''}` : 'unknown'}; ` +
+    `KIT: brewer ${c.brewer ? `${c.brewer.name}${c.brewer.manualLever ? ' (manual lever, no boiler: needs preheating)' : ''}${machineNote(c.brewer)}` : 'unknown'}; ` +
       `grinder ${c.grinder ? c.grinder.name : 'none (pre-ground)'}`,
     c.grinder ? `GRINDER: ${c.grinder.name}, scale ${c.grinder.scale.min}–${c.grinder.scale.max} in steps of ${c.grinder.scale.step}${c.grinder.scale.unit ? ` ${c.grinder.scale.unit}` : ''}; lower is finer` : 'GRINDER: none',
     `BEAN: ${b.roaster} ${b.name}` + [
@@ -103,6 +112,7 @@ const LIMITS: Record<MethodKind, { dose: [number, number]; out: [number, number]
   filter: { dose: [5, 80], out: [60, 1500] },
   immersion: { dose: [5, 80], out: [50, 1500] },
   coldbrew: { dose: [20, 400], out: [100, 4000] },
+  moka: { dose: [8, 60], out: [50, 800] },
 };
 const within = (v: unknown, lo: number, hi: number) => (typeof v === 'number' && Number.isFinite(v) && v >= lo && v <= hi ? Math.round(v * 10) / 10 : undefined);
 

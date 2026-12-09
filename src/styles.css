@@ -490,3 +490,19 @@ details.cafe-card > summary .chev { transition: transform 0.15s; color: var(--mu
   .pastel { filter: saturate(0.7) brightness(1.05); }
   .themed { filter: grayscale(1) sepia(1) saturate(2.6) hue-rotate(-8deg) brightness(1.15); }
 }
+
+/* ---- New badges pop-up ---- */
+.earned-sheet { align-items: stretch; text-align: left; gap: 12px; max-height: 80vh; }
+.earned-title { font-weight: 800; font-size: 1.1rem; text-align: center; }
+.earned-list { list-style: none; margin: 0; padding: 0 8px 0 0; overflow-y: auto; display: flex; flex-direction: column; gap: 12px; }
+.earned-list li { display: flex; align-items: center; gap: 12px; }
+.earned-tag { display: inline-block; margin-left: 8px; padding: 1px 8px; border-radius: 999px; font-size: 0.72rem; font-weight: 700;
+  background: var(--accent-soft); color: var(--accent); vertical-align: 1px; }
+.earned-tag.rare { background: #3b2a20; color: #f3d27a; }
+
+/* ---- Drinks menu ---- */
+.caution { padding: 8px 10px; border-radius: var(--radius-sm); background: color-mix(in srgb, var(--warn) 16%, transparent); border: 1px solid color-mix(in srgb, var(--warn) 45%, transparent); }
+.menu-card summary { list-style: none; cursor: pointer; display: flex; gap: 10px; align-items: baseline; }
+.menu-card summary::-webkit-details-marker { display: none; }
+.menu-card ol { margin: 6px 0 0; padding-left: 20px; }
+.menu-card li { margin-bottom: 4px; }

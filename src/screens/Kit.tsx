@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { db, deleteBrewer, deleteDrinkRecipe, deleteGrinder, saveBrewer, saveDrinkRecipe, saveGrinder } from '../lib/db';
-import type { Brewer, DrinkIngredient, DrinkRecipe, Grinder, GrindGuide, GrindScale, MethodKind } from '../lib/types';
+import type { Brewer, PressureControl, DrinkIngredient, DrinkRecipe, Grinder, GrindGuide, GrindScale, MethodKind } from '../lib/types';
 import { describeIngredients } from '../lib/tasting';
 import { uid } from '../lib/util';
 import { IngredientRows, sortRecipes } from '../components/Drink';
@@ -90,7 +90,7 @@ export const Kit = () => {
         </div>
       </Section>
 
-      <Section title="Drink recipes" action={<Link to="/kit/drink/new" className="btn soft sm"><Icon name="plus" size={16} /> New</Link>}>
+      <Section title="Drink recipes" action={<div className="row" style={{ gap: 6 }}><Link to="/drinks" className="btn ghost sm">Drinks menu</Link><Link to="/kit/drink/new" className="btn soft sm"><Icon name="plus" size={16} /> New</Link></div>}>
         {drinks.length ? (
           <div className="list">
             {sortRecipes(drinks).map((d) => (
@@ -139,6 +139,8 @@ export const BrewerForm = () => {
   const [productUrl, setProductUrl] = useState('');
   const [notes, setNotes] = useState('');
   const [lever, setLever] = useState<boolean | undefined>();
+  const [pressure, setPressure] = useState<PressureControl>('profile');
+  const [pumpBar, setPumpBar] = useState<number | undefined>(9);
   const [error, setError] = useState('');
 
   useEffect(() => {
@@ -146,6 +148,7 @@ export const BrewerForm = () => {
     db.brewers.get(id).then((b) => {
       if (!b) return navigate('/kit', { replace: true });
       setExisting(b); setName(b.name); setMethod(b.method); setProductUrl(b.productUrl ?? ''); setNotes(b.notes ?? ''); setLever(b.manualLever);
+      setPressure(b.pressure ?? 'profile'); setPumpBar(b.pumpBar ?? 9);
     });
   }, [id, navigate]);
 
@@ -158,6 +161,8 @@ export const BrewerForm = () => {
     const newId = await saveBrewer({
       id, name: name.trim(), method, productUrl: productUrl.trim() || undefined, notes: notes.trim() || undefined, isActive: existing?.isActive ?? true,
       manualLever: method === 'espresso' ? leverShown : undefined,
+      pressure: method === 'espresso' && !leverShown && pressure !== 'profile' ? pressure : undefined,
+      pumpBar: method === 'espresso' && !leverShown && pressure !== 'profile' ? pumpBar ?? 9 : undefined,
     });
     toast(existing ? 'Brewer updated' : 'Brewer added');
     navigate(returnTo(params.get('return'), 'brewer', newId) ?? '/kit', { replace: true });
@@ -183,6 +188,22 @@ export const BrewerForm = () => {
             <span className="small">Manual lever, no boiler <span className="muted">(Flair, Robot and similar: needs preheating, and bArIsta will remind you)</span></span>
           </label>
         )}
+        {method === 'espresso' && !leverShown && (
+          <div className="card stack">
+            <Field label="Pressure control" hint={PRESSURE_HINTS[pressure]}>
+              <Segmented options={[
+                { value: 'profile', label: 'Full profile' },
+                { value: 'preinfusion', label: 'Pre-infusion' },
+                { value: 'fixed', label: 'Fixed' },
+              ]} value={pressure} onChange={(v) => v && setPressure(v as PressureControl)} />
+            </Field>
+            {pressure !== 'profile' && (
+              <Field label="Pump pressure" hint="What the machine brews at, often 9 bar. Some run lower, like 6 bar.">
+                <NumberInput value={pumpBar} onChange={setPumpBar} suffix="bar" ariaLabel="Pump pressure in bar" />
+              </Field>
+            )}
+          </div>
+        )}
         <More title="Link & notes" open={!!(existing?.productUrl || existing?.notes)}>
           <Field label="Product page" hint="Saved now; later the app can read specs from it."><TextInput value={productUrl} onChange={setProductUrl} type="url" inputMode="url" placeholder="https://" /></Field>
           <Field label="Notes"><textarea className="input" value={notes} onChange={(e) => setNotes(e.target.value)} /></Field>
@@ -198,6 +219,12 @@ export const BrewerForm = () => {
       </div>
     </Page>
   );
+};
+
+const PRESSURE_HINTS: Record<PressureControl, string> = {
+  profile: 'You can shape the pressure through the shot (paddle or flow control, Decent and similar).',
+  preinfusion: 'You can set a pre-infusion, then it brews at one fixed pressure. Brews track the pre-infusion time instead of a profile.',
+  fixed: 'It brews at one fixed pressure. Brews skip the pressure profile.',
 };
 
 const UNITS = ['clicks', 'dial', 'number', 'µm', 'turns'];

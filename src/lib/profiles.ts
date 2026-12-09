@@ -1,7 +1,7 @@
 // Brew profiles: what each method's stages are, their slider ranges, the
 // built-in starting profiles, and the maths that turns stages into a graph.
 
-import type { MethodKind, Profile, Stage, StageType } from './types';
+import type { Brewer, MethodKind, Profile, Stage, StageType } from './types';
 import { formatDuration, uid } from './util';
 
 export interface ParamDef {
@@ -43,6 +43,8 @@ export const STAGES: Record<StageType, StageDef> = {
   steep: { type: 'steep', label: 'Steep', hint: 'Leave it to brew', params: [seconds(1200, 15, 15)] },
   stir: { type: 'stir', label: 'Stir', hint: 'Stir or break the crust', params: [seconds(60, 5)] },
   press: { type: 'press', label: 'Press', hint: 'Plunge or press through', params: [seconds(120, 5)] },
+  heat: { type: 'heat', label: 'On the heat', hint: 'Until the coffee starts to flow', params: [seconds(600, 5, 5)] },
+  flow: { type: 'flow', label: 'Flowing', hint: 'Take it off the heat as it starts to sputter', params: [seconds(180, 5, 5)] },
   coldsteep: {
     type: 'coldsteep', label: 'Steep', hint: 'Long, cold steep',
     params: [{ key: 'hours', label: 'Time', unit: 'h', min: 1, max: 48, step: 1, display: 'hours' }],
@@ -75,19 +77,23 @@ export const METHODS: Record<MethodKind, MethodMeta> = {
   filter: {
     kind: 'filter', label: 'Filter', outLabel: 'Water', firstStage: 'bloom', addable: ['pour', 'drawdown'],
     graph: 'line', graphLabel: 'Water', graphUnit: 'g',
-    defaults: { doseG: 15, outG: 250, waterTempC: 94 }, blurb: 'V60, Chemex and other pour-overs',
+    defaults: { doseG: 15, outG: 250, waterTempC: 94 }, blurb: 'V60, Chemex, Kalita, Vietnamese phin and other drip brewers',
   },
   immersion: {
-    kind: 'immersion', label: 'Immersion', outLabel: 'Water', addable: ['steep', 'stir', 'press'],
-    graph: 'segments', defaults: { doseG: 15, outG: 250, waterTempC: 95 }, blurb: 'French press, AeroPress, Clever',
+    kind: 'immersion', label: 'Immersion', outLabel: 'Water', addable: ['steep', 'stir', 'press', 'drawdown'],
+    graph: 'segments', defaults: { doseG: 15, outG: 250, waterTempC: 95 }, blurb: 'French press, AeroPress, Clever, Hario Switch',
   },
   coldbrew: {
     kind: 'coldbrew', label: 'Cold brew', outLabel: 'Water', firstStage: 'coldsteep', addable: [],
     graph: 'segments', defaults: { doseG: 100, outG: 1000 }, blurb: 'Long, cold steeps',
   },
+  moka: {
+    kind: 'moka', label: 'Moka pot', outLabel: 'Water', firstStage: 'heat', addable: ['flow'],
+    graph: 'segments', defaults: { doseG: 28, outG: 300, waterTempC: 90 }, blurb: 'Stovetop moka pots',
+  },
 };
 
-export const METHOD_ORDER: MethodKind[] = ['espresso', 'filter', 'immersion', 'coldbrew'];
+export const METHOD_ORDER: MethodKind[] = ['espresso', 'moka', 'filter', 'immersion', 'coldbrew'];
 
 export const makeStage = (type: StageType, values?: Record<string, number>): Stage => {
   const def = STAGES[type];
@@ -149,6 +155,8 @@ export const describeStage = (s: Stage): string => {
     case 'stir': return `Stir · ${t}`;
     case 'press': return `Press · ${t}`;
     case 'coldsteep': return `Steep ${v.hours}h`;
+    case 'heat': return `On the heat · ${t}`;
+    case 'flow': return `Flowing · ${t}`;
   }
 };
 
@@ -223,11 +231,15 @@ export const profilePoints = (method: MethodKind, stages: Stage[]): GraphPoint[]
 
 const S = (type: StageType, values: Record<string, number>, id: string): Stage => ({ id, type, values });
 
-const builtIn = (id: string, name: string, method: MethodKind, stages: Stage[]): Profile => ({
-  id, name, method, stages, builtIn: true, createdAt: '2026-01-01T00:00:00.000Z', updatedAt: '2026-01-01T00:00:00.000Z',
+type Extra = Pick<Profile, 'fits' | 'recipe'>;
+const builtIn = (id: string, name: string, method: MethodKind, stages: Stage[], extra: Extra = {}): Profile => ({
+  id, name, method, stages, builtIn: true, ...extra, createdAt: '2026-01-01T00:00:00.000Z', updatedAt: '2026-01-01T00:00:00.000Z',
 });
 
+const LEVER = ['lever'];
+
 export const BUILT_IN_PROFILES: Profile[] = [
+  // ---- Espresso
   builtIn('builtin-espresso-classic', 'Classic 9 bar', 'espresso', [
     S('preinfusion', { bar: 3, seconds: 6 }, 'b-e1-1'),
     S('hold', { bar: 9, seconds: 24 }, 'b-e1-2'),
@@ -236,37 +248,179 @@ export const BUILT_IN_PROFILES: Profile[] = [
     S('preinfusion', { bar: 3, seconds: 5 }, 'b-e2-1'),
     S('hold', { bar: 8, seconds: 12 }, 'b-e2-2'),
     S('taper', { bar: 5.5, seconds: 13 }, 'b-e2-3'),
-  ]),
+  ], { fits: LEVER }),
   builtIn('builtin-espresso-turbo', 'Turbo 6 bar', 'espresso', [
     S('preinfusion', { bar: 2, seconds: 3 }, 'b-e3-1'),
     S('hold', { bar: 6, seconds: 12 }, 'b-e3-2'),
   ]),
+  builtIn('builtin-espresso-bloom', 'Blooming shot', 'espresso', [
+    S('preinfusion', { bar: 2.5, seconds: 8 }, 'b-e4-1'),
+    S('hold', { bar: 0.5, seconds: 15 }, 'b-e4-2'),
+    S('taper', { bar: 9, seconds: 4 }, 'b-e4-3'),
+    S('hold', { bar: 9, seconds: 6 }, 'b-e4-4'),
+    S('taper', { bar: 6, seconds: 10 }, 'b-e4-5'),
+  ], { fits: LEVER }),
+  builtIn('builtin-espresso-long-pi', 'Long pre-infusion', 'espresso', [
+    S('preinfusion', { bar: 2, seconds: 15 }, 'b-e5-1'),
+    S('hold', { bar: 9, seconds: 20 }, 'b-e5-2'),
+  ]),
+  builtIn('builtin-espresso-light-lever', 'Light roast, low and slow', 'espresso', [
+    S('preinfusion', { bar: 2, seconds: 10 }, 'b-e6-1'),
+    S('hold', { bar: 6, seconds: 15 }, 'b-e6-2'),
+    S('taper', { bar: 4, seconds: 10 }, 'b-e6-3'),
+  ], { fits: LEVER }),
+  builtIn('builtin-espresso-allonge', 'Allongé (long and light)', 'espresso', [
+    S('preinfusion', { bar: 2, seconds: 5 }, 'b-e7-1'),
+    S('hold', { bar: 6, seconds: 25 }, 'b-e7-2'),
+  ], { recipe: { doseG: 18, outG: 72, waterTempC: 94 } }),
+  // ---- Moka pot
+  builtIn('builtin-moka-hot', 'Moka, hot start', 'moka', [
+    S('heat', { seconds: 90 }, 'b-m1-1'),
+    S('flow', { seconds: 60 }, 'b-m1-2'),
+  ], { fits: ['moka'] }),
+  builtIn('builtin-moka-cold', 'Moka, cold start', 'moka', [
+    S('heat', { seconds: 300 }, 'b-m2-1'),
+    S('flow', { seconds: 75 }, 'b-m2-2'),
+  ], { fits: ['moka'] }),
+  // ---- Filter
   builtIn('builtin-filter-v60', 'V60 single cup', 'filter', [
     S('bloom', { water: 50, seconds: 45 }, 'b-f1-1'),
     S('pour', { water: 150, seconds: 30 }, 'b-f1-2'),
     S('pour', { water: 250, seconds: 30 }, 'b-f1-3'),
     S('drawdown', { seconds: 60 }, 'b-f1-4'),
-  ]),
+  ], { fits: ['v60'], recipe: { doseG: 15, outG: 250, waterTempC: 94 } }),
+  builtIn('builtin-filter-hoffmann-1cup', 'V60 one cup (Hoffmann)', 'filter', [
+    S('bloom', { water: 50, seconds: 45 }, 'b-f3-1'),
+    S('pour', { water: 100, seconds: 25 }, 'b-f3-2'),
+    S('pour', { water: 150, seconds: 10 }, 'b-f3-3'),
+    S('pour', { water: 200, seconds: 10 }, 'b-f3-4'),
+    S('pour', { water: 250, seconds: 10 }, 'b-f3-5'),
+    S('drawdown', { seconds: 80 }, 'b-f3-6'),
+  ], { fits: ['v60'], recipe: { doseG: 15, outG: 250, waterTempC: 96 } }),
+  builtIn('builtin-filter-hoffmann-ultimate', 'V60 ultimate (Hoffmann)', 'filter', [
+    S('bloom', { water: 60, seconds: 45 }, 'b-f4-1'),
+    S('pour', { water: 300, seconds: 30 }, 'b-f4-2'),
+    S('pour', { water: 500, seconds: 30 }, 'b-f4-3'),
+    S('drawdown', { seconds: 105 }, 'b-f4-4'),
+  ], { fits: ['v60'], recipe: { doseG: 30, outG: 500, waterTempC: 96 } }),
+  builtIn('builtin-filter-kasuya', '4:6 method (Kasuya)', 'filter', [
+    S('bloom', { water: 60, seconds: 45 }, 'b-f5-1'),
+    S('pour', { water: 120, seconds: 45 }, 'b-f5-2'),
+    S('pour', { water: 180, seconds: 45 }, 'b-f5-3'),
+    S('pour', { water: 240, seconds: 45 }, 'b-f5-4'),
+    S('pour', { water: 300, seconds: 30 }, 'b-f5-5'),
+  ], { fits: ['v60'], recipe: { doseG: 20, outG: 300, waterTempC: 92 } }),
+  builtIn('builtin-filter-kalita', 'Kalita Wave', 'filter', [
+    S('bloom', { water: 40, seconds: 30 }, 'b-f6-1'),
+    S('pour', { water: 150, seconds: 30 }, 'b-f6-2'),
+    S('pour', { water: 250, seconds: 30 }, 'b-f6-3'),
+    S('pour', { water: 340, seconds: 30 }, 'b-f6-4'),
+    S('drawdown', { seconds: 70 }, 'b-f6-5'),
+  ], { fits: ['kalita'], recipe: { doseG: 20, outG: 340, waterTempC: 94 } }),
   builtIn('builtin-filter-chemex', 'Chemex', 'filter', [
     S('bloom', { water: 60, seconds: 45 }, 'b-f2-1'),
     S('pour', { water: 300, seconds: 45 }, 'b-f2-2'),
     S('pour', { water: 500, seconds: 45 }, 'b-f2-3'),
     S('drawdown', { seconds: 120 }, 'b-f2-4'),
-  ]),
+  ], { fits: ['chemex'], recipe: { doseG: 30, outG: 500, waterTempC: 95 } }),
+  builtIn('builtin-filter-iced', 'Iced pour-over (flash brew)', 'filter', [
+    S('bloom', { water: 40, seconds: 45 }, 'b-f7-1'),
+    S('pour', { water: 120, seconds: 30 }, 'b-f7-2'),
+    S('pour', { water: 200, seconds: 30 }, 'b-f7-3'),
+    S('drawdown', { seconds: 60 }, 'b-f7-4'),
+  ], { fits: ['v60', 'kalita', 'chemex'], recipe: { doseG: 20, outG: 200, waterTempC: 96 } }),
+  builtIn('builtin-filter-phin', 'Vietnamese phin', 'filter', [
+    S('bloom', { water: 20, seconds: 40 }, 'b-f8-1'),
+    S('pour', { water: 100, seconds: 10 }, 'b-f8-2'),
+    S('drawdown', { seconds: 240 }, 'b-f8-3'),
+  ], { fits: ['phin'], recipe: { doseG: 20, outG: 100, waterTempC: 96 } }),
+  // ---- Immersion
   builtIn('builtin-immersion-frenchpress', 'French press', 'immersion', [
     S('steep', { seconds: 240 }, 'b-i1-1'),
     S('stir', { seconds: 15 }, 'b-i1-2'),
     S('steep', { seconds: 300 }, 'b-i1-3'),
     S('press', { seconds: 20 }, 'b-i1-4'),
-  ]),
+  ], { fits: ['frenchpress'] }),
   builtIn('builtin-immersion-aeropress', 'AeroPress', 'immersion', [
     S('stir', { seconds: 10 }, 'b-i2-1'),
     S('steep', { seconds: 105 }, 'b-i2-2'),
     S('press', { seconds: 30 }, 'b-i2-3'),
-  ]),
+  ], { fits: ['aeropress'] }),
+  builtIn('builtin-immersion-aeropress-hoffmann', 'AeroPress (Hoffmann)', 'immersion', [
+    S('steep', { seconds: 120 }, 'b-i3-1'),
+    S('stir', { seconds: 10 }, 'b-i3-2'),
+    S('steep', { seconds: 30 }, 'b-i3-3'),
+    S('press', { seconds: 30 }, 'b-i3-4'),
+  ], { fits: ['aeropress'], recipe: { doseG: 11, outG: 200, waterTempC: 99 } }),
+  builtIn('builtin-immersion-aeropress-inverted', 'AeroPress inverted', 'immersion', [
+    S('stir', { seconds: 10 }, 'b-i4-1'),
+    S('steep', { seconds: 80 }, 'b-i4-2'),
+    S('stir', { seconds: 10 }, 'b-i4-3'),
+    S('press', { seconds: 30 }, 'b-i4-4'),
+  ], { fits: ['aeropress'], recipe: { doseG: 17, outG: 220, waterTempC: 90 } }),
+  builtIn('builtin-immersion-clever', 'Clever or Switch', 'immersion', [
+    S('steep', { seconds: 120 }, 'b-i5-1'),
+    S('stir', { seconds: 10 }, 'b-i5-2'),
+    S('drawdown', { seconds: 60 }, 'b-i5-3'),
+  ], { fits: ['clever'], recipe: { doseG: 20, outG: 320, waterTempC: 96 } }),
+  // ---- Cold brew
   builtIn('builtin-coldbrew-fridge', 'Fridge cold brew', 'coldbrew', [
     S('coldsteep', { hours: 16 }, 'b-c1-1'),
   ]),
+  builtIn('builtin-coldbrew-counter', 'Counter-top cold brew', 'coldbrew', [
+    S('coldsteep', { hours: 12 }, 'b-c2-1'),
+  ]),
+];
+
+// ---- Which brewer is it? ------------------------------------------------------
+
+const KINDS: [string, RegExp][] = [
+  ['v60', /\bv60\b|hario v|origami|orea|april/i],
+  ['chemex', /chemex/i],
+  ['kalita', /kalita|\bwave\b/i],
+  ['phin', /\bphin\b|\bfin\b|vietnam/i],
+  ['aeropress', /aero ?press/i],
+  ['frenchpress', /french ?press|cafeti[eè]re|press pot|bodum|espro/i],
+  ['clever', /clever|\bswitch\b/i],
+  ['moka', /moka|bialetti|stove ?top/i],
+  ['lever', /\b(flair|robot|cafelat|lever|rok|picopresso|9barista|pavoni|olympia|ponte vecchio)\b/i],
+];
+
+/** Tags for a brewer from its name (and the lever tick), e.g. ["v60"], to match built-in profiles. */
+export const brewerKinds = (b?: Pick<Brewer, 'name' | 'manualLever'>): string[] => {
+  if (!b) return [];
+  const out = KINDS.filter(([, re]) => re.test(b.name)).map(([k]) => k);
+  if (b.manualLever && !out.includes('lever')) out.push('lever');
+  return out;
+};
+
+const rank = (p: Profile) => {
+  const i = BUILT_IN_PROFILES.findIndex((b) => b.id === p.id);
+  return i < 0 ? 999 : i;
+};
+
+/** Profiles written for this brewer first, then your own, then the other standard ones. */
+export const profilesFor = (profiles: Profile[], brewer?: Pick<Brewer, 'name' | 'manualLever'>) => {
+  const kinds = brewerKinds(brewer);
+  const fits = (p: Profile) => !!p.fits?.some((k) => kinds.includes(k));
+  const byName = (a: Profile, b: Profile) => a.name.localeCompare(b.name);
+  return {
+    // In the bank's order, so each brewer's usual recipe comes first.
+    suggested: profiles.filter(fits).sort((a, b) => rank(a) - rank(b) || byName(a, b)),
+    rest: profiles.filter((p) => !fits(p)).sort((a, b) => Number(a.builtIn) - Number(b.builtIn) || byName(a, b)),
+  };
+};
+
+// ---- Machines without full pressure control ---------------------------------
+
+/** Unset means full profiling; a lever always is. */
+export const pressureControl = (b?: Pick<Brewer, 'method' | 'pressure' | 'manualLever'>) =>
+  !b || b.method !== 'espresso' || b.manualLever ? 'profile' : (b.pressure ?? 'profile');
+
+/** The stages a fixed-pressure machine actually brews: an optional pre-infusion, then its pump pressure. */
+export const machineStages = (pumpBar: number, preinfusionS: number, shotS: number): Stage[] => [
+  ...(preinfusionS > 0 ? [S('preinfusion', { bar: 2, seconds: preinfusionS }, 'machine-pi')] : []),
+  S('hold', { bar: pumpBar, seconds: Math.max(1, shotS - preinfusionS) }, 'machine-hold'),
 ];
 
 /** Fresh copies of a profile's stages, with new ids, for editing or a brew. */

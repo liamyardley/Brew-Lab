@@ -513,6 +513,12 @@ export const METHOD_FACTS: Record<string, string[]> = {
     'Immersion brewing extracts evenly, because all the coffee sits in all the water.',
     'French press coffee tastes heavier because its metal mesh lets oils and fine particles through.',
   ],
+  moka: [
+    'Alfonso Bialetti’s aluminium Moka Express went on sale in Italy in 1933.',
+    'A moka pot brews at only about 1–2 bar, so it makes strong coffee, not true espresso.',
+    'Starting with hot water in the base gets the coffee off the heat sooner, which keeps it from tasting burnt.',
+    'Take a moka off the heat as soon as it sputters, and cool the base under the tap to stop it brewing.',
+  ],
   coldbrew: [
     'Cold brew takes 12–24 hours because cold water extracts so slowly.',
     'Cold brew concentrate keeps for about one to two weeks in the fridge.',

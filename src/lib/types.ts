@@ -2,7 +2,7 @@
 // exported/imported as one JSON document (see backup.ts), so keep these
 // plain and serialisable.
 
-export type MethodKind = 'espresso' | 'filter' | 'immersion' | 'coldbrew';
+export type MethodKind = 'espresso' | 'filter' | 'immersion' | 'coldbrew' | 'moka';
 
 export interface Bean {
   id: string;
@@ -31,12 +31,22 @@ export interface Bean {
   updatedAt: string;
 }
 
+export type PressureControl = 'profile' | 'preinfusion' | 'fixed';
+
 export interface Brewer {
   id: string;
   name: string;
   method: MethodKind;
   /** A lever or other machine with no boiler, which needs preheating (Flair, Robot…). */
   manualLever?: boolean;
+  /**
+   * Espresso only: how much control the machine gives over pressure. Unset means
+   * full profiling (levers, paddles). Many machines only allow a pre-infusion
+   * before a fixed pump pressure, or nothing at all.
+   */
+  pressure?: PressureControl;
+  /** The fixed pump pressure, for machines without full profiling. */
+  pumpBar?: number;
   productUrl?: string;
   notes?: string;
   isActive: boolean;
@@ -94,7 +104,9 @@ export type StageType =
   | 'steep'
   | 'stir'
   | 'press'
-  | 'coldsteep';
+  | 'coldsteep'
+  | 'heat'
+  | 'flow';
 
 export interface Profile {
   id: string;
@@ -103,6 +115,10 @@ export interface Profile {
   stages: Stage[];
   /** Shipped with the app. Can be copied but not edited or deleted. */
   builtIn: boolean;
+  /** Built-ins: the brewers it was written for (see brewerKinds), shown first for them. */
+  fits?: string[];
+  /** Built-ins: the recipe it goes with, filled in when you pick it. */
+  recipe?: { doseG: number; outG: number; waterTempC?: number };
   createdAt: string;
   updatedAt: string;
 }
@@ -218,6 +234,12 @@ export interface DrinkAssembly {
   notes?: string;
   /** The saved recipe this came from, if any. */
   recipeId?: string;
+  /** The drinks menu entry this came from, if any. */
+  menuId?: string;
+  /** Which milk, e.g. "Oat". */
+  milk?: string;
+  /** How the steamed milk came out. */
+  milkTexture?: 'thin' | 'silky' | 'foamy' | 'bubbly';
 }
 
 export interface DrinkRecipe {

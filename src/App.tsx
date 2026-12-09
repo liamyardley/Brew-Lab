@@ -12,6 +12,7 @@ import { Settings } from './screens/Settings';
 import { CafeDetail, CafeForm, Cafes } from './screens/Cafe';
 import { Insights } from './screens/Insights';
 import { BeanMap, CountryMap } from './screens/BeanMap';
+import { Drinks } from './screens/Drinks';
 import { BadgeNotice, Badges } from './screens/Badges';
 import { About, AiHelp, Privacy } from './screens/Info';
 import { useAutoBackup } from './lib/driveActions';
@@ -50,6 +51,7 @@ export const App = () => {
         <Route path="/kit/brewer/:id" element={<BrewerForm />} />
         <Route path="/kit/grinder/new" element={<GrinderForm />} />
         <Route path="/kit/grinder/:id" element={<GrinderForm />} />
+        <Route path="/drinks" element={<Drinks />} />
         <Route path="/kit/drink/new" element={<DrinkRecipeForm />} />
         <Route path="/kit/drink/:id" element={<DrinkRecipeForm />} />
         <Route path="/kit/profile/new" element={<ProfileEditor />} />

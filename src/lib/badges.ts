@@ -3,6 +3,7 @@
 // as soon as the cups behind it are logged, including old ones.
 // See docs/BARISTA_PLAN.md section 7.
 
+import { VIETNAMESE } from './drinkMenu';
 import type { Bean, Brew, CafeTasting, DrinkRecipe, MethodKind, Tasting } from './types';
 import { AREAS, COFFEE_COUNTRIES, areaOf, findCountries, findRegion, type Area, type CoffeeCountry } from './origins';
 import { FLAVOUR_WHEEL, locateFlavour } from './flavours';
@@ -286,6 +287,7 @@ const METHOD_BADGES: { m: MethodKind; name: string; emoji: string; label: string
   { m: 'filter', name: 'Pour Decisions', emoji: '🫖', label: 'filter' },
   { m: 'immersion', name: 'Steep Thrills', emoji: '⏳', label: 'immersion' },
   { m: 'coldbrew', name: 'Cool Beans', emoji: '🧊', label: 'cold brew' },
+  { m: 'moka', name: 'Holy Moka', emoji: '🔥', label: 'moka pot' },
 ];
 
 const ALTITUDE: { id: string; name: string; emoji: string; lo: number; hi: number; what: string }[] = [
@@ -348,7 +350,7 @@ export const BADGES: BadgeDef[] = [
 
   // Methods
   ...METHOD_BADGES.map((x) => B({ id: `method:${x.m}`, group: 'methods', name: x.name, emoji: x.emoji, what: `Your ${x.label} cups. Levels up every 5.`, levels: true, count: (s) => count(s.cups, (c) => c.method === x.m) })),
-  B({ id: 'method-all', group: 'methods', name: 'Method Actor', emoji: '🎭', what: 'A cup from all four methods', need: 4, count: (s) => new Set(s.cups.map((c) => c.method)).size }),
+  B({ id: 'method-all', group: 'methods', name: 'Method Actor', emoji: '🎭', what: 'Cups from four different methods', need: 4, count: (s) => new Set(s.cups.map((c) => c.method)).size }),
 
   // Drinks
   B({ id: 'drink:flatwhite', group: 'drinks', name: 'Flat Out', emoji: '🥛', what: 'A flat white', count: drinkIs(/flat\s*white/i) }),
@@ -365,6 +367,13 @@ export const BADGES: BadgeDef[] = [
   B({ id: 'drink:affogato', group: 'drinks', name: 'Scoop There It Is', emoji: '🍨', what: 'An affogato', count: drinkIs(/affogato/i) }),
   B({ id: 'drink:ristretto', group: 'drinks', name: 'Short and Sweet', emoji: '🤏', what: 'A ristretto: espresso shorter than 1:1.5', count: (s) => count(s.cups, (c) => (c.kind === 'brew' && c.method === 'espresso' && (c.ratio ?? 2) < 1.5) || /ristretto/i.test(c.drink ?? '')) }),
   B({ id: 'drink:lungo', group: 'drinks', name: 'The Long Game', emoji: '🦒', what: 'A lungo: espresso longer than 1:2.8', count: (s) => count(s.cups, (c) => (c.kind === 'brew' && c.method === 'espresso' && (c.ratio ?? 2) > 2.8) || /lungo/i.test(c.drink ?? '')) }),
+  B({ id: 'drink:cubano', group: 'drinks', name: 'Sweet Havana', emoji: '🌴', what: 'A Café Cubano', count: drinkIs(/cubano|cafecito/i) }),
+  B({ id: 'drink:freddo', group: 'drinks', name: 'Freddo Mercury', emoji: '🎤', what: 'A freddo espresso or freddo cappuccino', count: drinkIs(/freddo/i) }),
+  B({ id: 'drink:shaken', group: 'drinks', name: 'Shake It Off', emoji: '🫨', what: 'An iced shaken espresso', count: drinkIs(/shaken/i) }),
+  B({ id: 'drink:conleche', group: 'drinks', name: 'Milk It', emoji: '🥐', what: 'A café con leche', count: drinkIs(/con\s*leche/i) }),
+  B({ id: 'drink:suada', group: 'drinks', name: 'Sweet Saigon', emoji: '🛵', what: 'Phin coffee with condensed milk (sữa đá or sữa nóng)', count: drinkIs(/sữa (đá|nóng)|sua (da|nong)|vietnamese (iced|hot) coffee/i) }),
+  B({ id: 'drink:egg', group: 'drinks', name: 'Egg-cellent', emoji: '🥚', what: 'Hanoi’s egg coffee (cà phê trứng)', count: drinkIs(/trứng|trung\b|egg coffee/i) }),
+  B({ id: 'drink:vietnam3', group: 'drinks', name: 'Phin-omenal', emoji: '🏮', what: '3 different Vietnamese coffees', need: 3, count: (s) => distinct(s.cups.map((c) => (c.drink && VIETNAMESE.test(c.drink) ? c.drink : undefined))) }),
   B({ id: 'drink:own', group: 'drinks', name: 'Mad Scientist', emoji: '🧪', what: 'Your first drink recipe of your own', count: (s) => s.drinks.length }),
   B({ id: 'drink:menu5', group: 'drinks', name: 'Drinks Menu', emoji: '📜', what: '5 different drinks', need: 5, count: (s) => distinct(s.cups.map((c) => c.drink)) }),
   B({ id: 'drink:menu10', group: 'drinks', name: 'Off the Menu', emoji: '🗒️', what: '10 different drinks', need: 10, count: (s) => distinct(s.cups.map((c) => c.drink)) }),

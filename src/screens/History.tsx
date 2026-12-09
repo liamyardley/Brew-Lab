@@ -4,6 +4,7 @@ import { useLiveQuery } from 'dexie-react-hooks';
 import { db, deleteBrew, saveTasting } from '../lib/db';
 import type { Brew, CafeTasting, MethodKind } from '../lib/types';
 import { averageBalance, describeIngredients, hasTasting } from '../lib/tasting';
+import { TEXTURES } from '../lib/drinkMenu';
 import { AutoSaveTasting } from '../components/Tasting';
 import { METHODS, METHOD_ORDER } from '../lib/profiles';
 import { formatGrind } from '../lib/grind';
@@ -179,6 +180,9 @@ export const BrewDetail = () => {
         <Section title={brew.drink.name ?? 'Drink'}>
           <div className="card stack" style={{ gap: 6 }}>
             <div>{describeIngredients(brew.drink)}</div>
+            {(brew.drink.milk || brew.drink.milkTexture) && (
+              <div className="small"><span className="muted">Milk:</span> {[brew.drink.milk, TEXTURES.find((t) => t.key === brew.drink!.milkTexture)?.label.toLowerCase()].filter(Boolean).join(', ')}</div>
+            )}
             {brew.drink.notes && <div className="small muted" style={{ whiteSpace: 'pre-wrap' }}>{brew.drink.notes}</div>}
           </div>
         </Section>

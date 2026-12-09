@@ -4,7 +4,7 @@ import { useLiveQuery } from 'dexie-react-hooks';
 import { db, lastBrewFor, recentBrews, saveBrew, saveProfile } from '../lib/db';
 import type { Brew, DrinkAssembly, MethodKind, Stage, Tasting } from '../lib/types';
 import { emptyTasting, hasTasting } from '../lib/tasting';
-import { BUILT_IN_PROFILES, METHODS, cloneStages, describeStages, waterSoFar } from '../lib/profiles';
+import { BUILT_IN_PROFILES, METHODS, cloneStages, describeStages, machineStages, pressureControl, profilesFor, waterSoFar } from '../lib/profiles';
 import { guidesFor, snapGrind } from '../lib/grind';
 import { daysOffRoast, formatRatio, nowIso, relativeDay, toLocalInput } from '../lib/util';
 import { DurationInput, Field, More, NumberInput, Page, Section, useToast } from '../components/ui';
@@ -15,6 +15,7 @@ import { brewNumbers } from '../components/shared';
 import { Icon } from '../components/Icon';
 import { TastingEditor } from '../components/Tasting';
 import { DrinkEditor, emptyDrink } from '../components/Drink';
+import { drinkFromMenu, menuDrink } from '../lib/drinkMenu';
 import { TipLine } from '../components/TipLine';
 import { AdviceOnForm, StartingRecipeCard } from '../components/BrewAdvice';
 
@@ -66,17 +67,22 @@ const freshDraft = async (method: MethodKind): Promise<Draft> => {
   // Start from the profile named like the brewer ("Chemex" for a Chemex), else the method's standard one.
   const words = (brewers.find((b) => b.id === brewerId)?.name ?? '').toLowerCase().split(/[^a-z0-9]+/).filter((w) => w.length > 2);
   const own = (await db.profiles.where('method').equals(method).toArray()).sort((a, b) => Number(a.builtIn) - Number(b.builtIn));
+  // Your own profiles named like the brewer, then the standard one written for it.
+  const brewer = brewers.find((b) => b.id === brewerId);
   const profile =
+    own.find((p) => !p.builtIn && words.some((w) => p.name.toLowerCase().includes(w))) ??
+    profilesFor(own.filter((p) => p.builtIn), brewer).suggested[0] ??
     own.find((p) => words.some((w) => p.name.toLowerCase().includes(w))) ??
     BUILT_IN_PROFILES.find((p) => p.method === method)!;
+  const r = profile.recipe;
   return {
     method,
     beanId: pick(beans, anyLast?.beanId),
     brewerId,
     grinderId: pick(grinders, last?.grinderId ?? anyLast?.grinderId),
-    doseG: d.doseG,
-    outG: d.outG,
-    waterTempC: d.waterTempC,
+    doseG: r?.doseG ?? d.doseG,
+    outG: r?.outG ?? d.outG,
+    waterTempC: d.waterTempC !== undefined ? r?.waterTempC ?? d.waterTempC : undefined,
     stages: cloneStages(profile.stages),
     profileId: profile.id,
     profileName: profile.name,
@@ -143,6 +149,9 @@ export const BrewForm = () => {
       const n = (k: string) => { const v = Number(params.get(k)); return params.get(k) !== null && Number.isFinite(v) && v > 0 ? v : undefined; };
       const nudge = { doseG: n('dose'), outG: n('out'), grindSetting: n('grind'), waterTempC: n('temp') };
       for (const [k, v] of Object.entries(nudge)) if (v !== undefined) d = { ...d, [k]: v };
+      // "Make one" from the drinks menu.
+      const fromMenu = menuDrink(params.get('drink') ?? undefined);
+      if (fromMenu) d = { ...d, drink: { ...drinkFromMenu(fromMenu), milk: d.drink?.milk } };
       if (!cancelled) {
         setDraft(d);
         setSourceId(src);
@@ -175,10 +184,22 @@ export const BrewForm = () => {
   const grinder = grinders?.find((g) => g.id === draft?.grinderId);
   const baseProfile = profiles?.find((p) => p.id === draft?.profileId);
   const modified = !!baseProfile && !!draft && !sameStages(baseProfile.stages, draft.stages);
-  const sortedProfiles = useMemo(
-    () => (profiles ?? []).slice().sort((a, b) => Number(a.builtIn) - Number(b.builtIn) || a.name.localeCompare(b.name)),
-    [profiles],
-  );
+  const brewerNow = brewers?.find((b) => b.id === draft?.brewerId);
+  const control = pressureControl(brewerNow);
+  const pumpBar = brewerNow?.pumpBar ?? 9;
+  const listed = useMemo(() => profilesFor(profiles ?? [], brewerNow), [profiles, brewerNow]);
+  // Machines without full pressure control: the stages are what the machine does.
+  const machinePi = draft?.stages.some((s) => s.id === 'machine-hold')
+    ? draft.stages.find((s) => s.id === 'machine-pi')?.values.seconds ?? 0
+    : 5;
+  useEffect(() => {
+    if (!draft || control === 'profile') return;
+    const pi = control === 'preinfusion' ? machinePi : 0;
+    const stages = machineStages(pumpBar, pi, draft.totalTimeS ?? 28);
+    const name = pi ? `Pre-infuse ${pi}s → ${pumpBar} bar` : `Fixed ${pumpBar} bar`;
+    const same = JSON.stringify(stages.map((s) => [s.id, s.values])) === JSON.stringify(draft.stages.map((s) => [s.id, s.values]));
+    if (!same || draft.profileName !== name) setDraft({ ...draft, stages, profileId: undefined, profileName: name });
+  }, [draft, control, pumpBar, machinePi]);
 
   if (!draft || !beans || !brewers || !grinders || !profiles) return <Page title="Brew" back>{null}</Page>;
 
@@ -367,6 +388,23 @@ export const BrewForm = () => {
       </Section>
 
       {/* ---- Profile ------------------------------------------------------ */}
+      {control !== 'profile' ? (
+        <Section title="Pressure">
+          <div className="card stack">
+            <div className="small">
+              Your {brewerNow?.name} brews at a fixed {pumpBar} bar{control === 'preinfusion' ? ' after its pre-infusion' : ''}, so there’s no profile to shape.{' '}
+              <Link to={`/kit/brewer/${brewerNow?.id}`}>Change</Link>
+            </div>
+            {control === 'preinfusion' && (
+              <Field label="Pre-infusion" hint="Set it to 0 if you skipped it.">
+                <NumberInput value={machinePi} onChange={(v) => set({ stages: machineStages(pumpBar, Math.max(0, Math.round(v ?? 0)), draft.totalTimeS ?? 28) })} suffix="s" ariaLabel="Pre-infusion in seconds" />
+              </Field>
+            )}
+            <ProfileGraph method={method} stages={draft.stages} />
+            <div className="small">{describeStages(draft.stages)}</div>
+          </div>
+        </Section>
+      ) : (
       <Section title={meta.graph === 'line' ? `${meta.graphLabel} profile` : 'Steps'}>
         <div className="card stack">
           <select
@@ -375,11 +413,26 @@ export const BrewForm = () => {
             value={draft.profileId && profiles.some((p) => p.id === draft.profileId) ? draft.profileId : ''}
             onChange={(e) => {
               const p = profiles.find((x) => x.id === e.target.value);
-              if (p) set({ profileId: p.id, profileName: p.name, stages: cloneStages(p.stages) });
+              if (!p) return;
+              // Standard recipes come with their numbers (e.g. the phin's 20 g to 100 g).
+              const r = p.recipe;
+              set({
+                profileId: p.id, profileName: p.name, stages: cloneStages(p.stages),
+                ...(r ? { doseG: r.doseG, outG: r.outG } : {}),
+                ...(r?.waterTempC && meta.defaults.waterTempC !== undefined ? { waterTempC: r.waterTempC } : {}),
+              });
+              if (r && (r.doseG !== draft.doseG || r.outG !== draft.outG)) toast(`${p.name}: ${r.doseG} g to ${r.outG} g`);
             }}
           >
             {!profiles.some((p) => p.id === draft.profileId) && <option value="">{draft.profileName ?? 'Custom'}</option>}
-            {sortedProfiles.map((p) => <option key={p.id} value={p.id}>{p.name}{p.builtIn ? ' (standard)' : ''}</option>)}
+            {listed.suggested.length > 0 && (
+              <optgroup label={`For your ${brewerNow?.name ?? 'brewer'}`}>
+                {listed.suggested.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+              </optgroup>
+            )}
+            <optgroup label={listed.suggested.length ? 'Others' : 'Profiles'}>
+              {listed.rest.map((p) => <option key={p.id} value={p.id}>{p.name}{p.builtIn ? ' (standard)' : ''}</option>)}
+            </optgroup>
           </select>
           <ProfileGraph method={method} stages={draft.stages} />
           <div className="small">{describeStages(draft.stages) || <span className="muted">No stages</span>}</div>
@@ -398,15 +451,19 @@ export const BrewForm = () => {
           </More>
         </div>
       </Section>
+      )}
 
       {/* ---- Drink (layer 2) ---------------------------------------------- */}
       <Section title="Drink">
         {draft.drink ? (
-          <div className="card"><DrinkEditor drink={draft.drink} onChange={(drink) => set({ drink })} /></div>
+          <div className="card"><DrinkEditor drink={draft.drink} onChange={(drink) => set({ drink })} method={method} brewer={brewerNow} /></div>
         ) : (
           <button type="button" className="btn soft block" onClick={() => set({ drink: emptyDrink() })}>
             <Icon name="plus" size={18} /> Make it a drink (tonic, milk, syrup…)
           </button>
+        )}
+        {!draft.drink && (
+          <div className="small" style={{ textAlign: 'center', marginTop: 8 }}><Link to="/drinks">Browse the drinks menu</Link></div>
         )}
       </Section>
 

@@ -8,6 +8,7 @@ export const CAFE_DRINKS: Record<MethodKind, string[]> = {
   filter: ['Batch brew', 'V60', 'Chemex', 'Kalita', 'Iced filter'],
   immersion: ['AeroPress', 'French press', 'Clever', 'Siphon'],
   coldbrew: ['Cold brew', 'Nitro cold brew', 'Cold brew tonic'],
+  moka: ['Moka', 'Café con leche', 'Cafecito'],
 };
 
 /** Opens the spot in whatever maps app the phone uses. No API key needed. */

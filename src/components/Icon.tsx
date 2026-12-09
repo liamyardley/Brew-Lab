@@ -30,6 +30,7 @@ const PATHS: Record<string, string> = {
   filter: 'M3 4h18l-7 9v6l-4 2v-8z',
   immersion: 'M7 3h10M12 3v8M6 7h12v12a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2zM9 11h6',
   coldbrew: 'M7 3h10l-1 18H8zM9.5 8l2 2-2 2M14 13l-2 2 2 2',
+  moka: 'M8 3h8l-1.2 7H9.2zM9.2 10h5.6l1.7 10h-9zM16 4.5h2.5l-1.5 4M12 1.5v1.5M6 21h12',
   grinder: 'M7 3h10v4H7zM6 7h12l-2 7H8zM9 14h6v7H9zM17 4h3',
 };
 
