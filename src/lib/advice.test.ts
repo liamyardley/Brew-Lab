@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Bean, Brew, Brewer, Grinder, Profile } from './types';
-import { buildContext, canAdvise, cleanSettings, dialIn, PERSONA, startingRecipe, type AdviceInput } from './advice';
-import { brewAgainUrl } from '../components/BrewAdvice';
+import { buildContext, canAdvise, cleanSettings, describePlanned, dialIn, PERSONA, refineRecipe, startingRecipe, type AdviceInput } from './advice';
+import { adviceToApply, brewAgainUrl } from '../components/BrewAdvice';
 import { BrewDB, db, saveAdvice, saveBean, saveBrew, useDatabase } from './db';
 
 const NOW = new Date('2026-12-08T08:00:00');
@@ -109,6 +109,37 @@ describe('dial-in help', () => {
     const b = (await db.brews.get(id))!;
     await saveBrew({ ...b, outG: 38 });
     expect((await db.brews.get(id))?.advice?.change).toBe('Finer');
+  });
+});
+
+describe('refining what you entered', () => {
+  it('describes the planned settings in your grinder’s numbers', () => {
+    expect(describePlanned({ doseG: 18, outG: 40, grindSetting: 3.4, waterTempC: 93, totalTimeS: 28 }, opus))
+      .toBe('18g → 40g (1:2.2); grind 3.4 on Fellow Opus 2; 93°C; target 28s');
+    expect(describePlanned({ doseG: 15, outG: 250 })).toBe('15g → 250g (1:16.7); grind not set');
+  });
+
+  it('sends the planned settings with the context, as its own job', async () => {
+    const { f, sent } = fake({
+      doseG: 18, outG: 40, grind: 3.2, tempC: 93, timeS: 30, profile: null, technique: 'WDT well.', why: 'Grind a step finer: last time ran fast.',
+      reasons: { dose: 'keep 18 g', out: null, grind: '0.2 finer than planned: last time at 3.4 ran fast and sour', temp: null, time: null, profile: null },
+    });
+    const r = await refineRecipe('sk-or-test', input([brew('old', { totalTimeS: 17, tasting: { stars: 2.5, bottleneck: 'too_sour', notes: [] } })]),
+      { doseG: 18, outG: 40, grindSetting: 3.4, waterTempC: 93 }, [opus], f);
+    const user = (sent[0].messages as { content: string }[])[1].content;
+    expect(user).toContain('PLANNED: 18g → 40g (1:2.2); grind 3.4 on Fellow Opus 2; 93°C');
+    expect(user).toContain('Change at most two things');
+    expect(sent[0].reasoning).toEqual({ enabled: true, exclude: true });
+    expect(r).toMatchObject({ grindSetting: 3.2, why: 'Grind a step finer: last time ran fast.', reasons: { dose: 'keep 18 g', grind: '0.2 finer than planned: last time at 3.4 ran fast and sour' } });
+  });
+});
+
+describe('carrying dial-in advice into the next brew', () => {
+  it('applies only settings that differ, and grind only on the same grinder', () => {
+    const next = { doseG: 18, outG: 40, grindSetting: 3.2, waterTempC: 93 };
+    expect(adviceToApply(next, { doseG: 18, outG: 36, grindSetting: 3.4, waterTempC: 93 }, true)).toEqual({ outG: 40, grindSetting: 3.2 });
+    expect(adviceToApply(next, { doseG: 18, outG: 36, grindSetting: 3.4, waterTempC: 93 }, false)).toEqual({ outG: 40 });
+    expect(adviceToApply(next, next, true)).toEqual({});
   });
 });
 

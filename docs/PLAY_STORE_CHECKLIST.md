@@ -36,9 +36,10 @@ work I can do; the rest need you, your accounts or your cards.
 
 ## 1. One email for everything
 
-- [ ] Create a dedicated Google account for BrewTheory, e.g.
-      `brewtheory.app@gmail.com` (or similar). Use a strong password and 2-step verification
-      (an authenticator app or passkey, not SMS only).
+- [x] Create a dedicated Google account for BrewTheory:
+      **`brewtheory.app@gmail.com`** (December 2026).
+- [ ] Turn on 2-step verification for it (an authenticator app or passkey,
+      not SMS only), with a strong password.
 - [ ] Save its recovery codes somewhere safe, offline.
 - [ ] Use this account for:
   - [ ] Google Play Console (the developer account)
@@ -90,10 +91,8 @@ work I can do; the rest need you, your accounts or your cards.
 - [x] **(me)** "Send feedback" in Settings → About (opens an email to support).
 - [x] **(me)** An About page: version, privacy policy, AI help, credits
       (flavour wheel licence, Natural Earth, Gemma via OpenRouter).
-- [ ] **Set the support address** once the BrewTheory email exists: put it in
-      `SUPPORT_EMAIL` in `src/config.ts` (or `VITE_SUPPORT_EMAIL` in
-      `.env.local`). Until then, Send feedback and Report this answer stay
-      hidden. Use BrewTheory's address only, never a personal one: it's public.
+- [x] **Support address set** to `brewtheory.app@gmail.com` in
+      `src/config.ts`, so Send feedback and Report this answer now show.
 - [ ] **Flavour wheel licence, before the public launch:** CC BY-NC-ND 4.0
       is non-commercial *and* "no derivatives", and BrewTheory reshapes the
       wheel into its own picker. Email the SCA from the BrewTheory address to

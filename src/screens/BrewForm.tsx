@@ -16,7 +16,7 @@ import { Icon } from '../components/Icon';
 import { TastingEditor } from '../components/Tasting';
 import { DrinkEditor, emptyDrink } from '../components/Drink';
 import { TipLine } from '../components/TipLine';
-import { StartingRecipeCard } from '../components/BrewAdvice';
+import { AdviceOnForm, StartingRecipeCard } from '../components/BrewAdvice';
 
 interface Draft {
   method: MethodKind;
@@ -293,8 +293,20 @@ export const BrewForm = () => {
         </Field>
         {!editId && <TipLine beanId={draft.beanId} method={method} brewerId={draft.brewerId} grinderId={draft.grinderId} />}
         {!editId && (
+          <AdviceOnForm
+            brewId={sourceId ?? lastForBean?.id}
+            current={{ doseG: draft.doseG, outG: draft.outG, grindSetting: draft.grindSetting, waterTempC: draft.waterTempC }}
+            grinderId={draft.grinderId}
+            onApply={(n) => { set(n); toast('bArIsta’s suggested settings applied'); }}
+          />
+        )}
+        {!editId && (
           <StartingRecipeCard
             method={method} beanId={draft.beanId} brewerId={draft.brewerId} grinderId={draft.grinderId}
+            planned={{
+              doseG: draft.doseG, outG: draft.outG, grindSetting: draft.grinderId ? draft.grindSetting : undefined,
+              waterTempC: draft.waterTempC, totalTimeS: draft.totalTimeS, profileName: draft.profileName, stages: draft.stages,
+            }}
             onUse={(r) => {
               const p = r.profile ? profiles.find((x) => x.name === r.profile) : undefined;
               set({

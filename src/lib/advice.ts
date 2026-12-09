@@ -183,7 +183,11 @@ export const startingRecipe = async (key: string, c: AdviceInput, allGrinders: G
     key, system: PERSONA, schema: RECIPE_SCHEMA, think: true, maxTokens: 3000, job: 'recipe',
     user: `${buildContext(c, allGrinders)}\n\n${RECIPE_TASK}`,
   }, fetcher);
-  const raw = parseJson<Record<string, unknown>>(r.text);
+  return recipeFrom(parseJson<Record<string, unknown>>(r.text), c, r.cost);
+};
+
+/** A recipe answer, with sane numbers and only profiles you have. */
+const recipeFrom = (raw: Record<string, unknown>, c: AdviceInput, cost?: number): StartingRecipe => {
   const profileName = text(raw.profile);
   return {
     ...cleanSettings(raw, c.method, c.grinder),
@@ -192,8 +196,54 @@ export const startingRecipe = async (key: string, c: AdviceInput, allGrinders: G
     technique: text(raw.technique),
     why: text(raw.why),
     reasons: cleanReasons(raw.reasons),
-    cost: r.cost,
+    cost,
   };
+};
+
+// ---- Refining what you've already entered ----------------------------------------
+
+/** The settings already on the new brew form. */
+export interface Planned {
+  doseG?: number;
+  outG?: number;
+  grindSetting?: number;
+  waterTempC?: number;
+  totalTimeS?: number;
+  profileName?: string;
+  stages?: Brew['stages'];
+}
+
+/** "18g → 36g (1:2.0); grind 3.4 on Fellow Opus 2; 93°C; target 28s; profile …" */
+export const describePlanned = (p: Planned, grinder?: Grinder) =>
+  [
+    p.doseG && p.outG ? `${p.doseG}g → ${p.outG}g (1:${r1(p.outG / p.doseG)})` : p.doseG ? `${p.doseG}g dose` : null,
+    p.grindSetting !== undefined ? `grind ${formatGrind(grinder?.scale, p.grindSetting)}${grinder ? ` on ${grinder.name}` : ''}` : 'grind not set',
+    p.waterTempC !== undefined ? `${p.waterTempC}°C` : null,
+    p.totalTimeS ? `target ${p.totalTimeS}s` : null,
+    p.stages?.length ? `profile ${p.profileName ? `“${p.profileName}”: ` : ''}${describeStages(p.stages)}` : null,
+  ].filter(Boolean).join('; ');
+
+export const REFINE_TASK = `TASK: I'm about to brew with the PLANNED settings. Check them against my past brews of this bean
+(what worked, what didn't), my best brews of other beans and the bean itself (roast, process, age, altitude), and refine them.
+Keep anything that's already sensible. Change at most two things, the most useful first; if they look right, change nothing.
+Answer with JSON only, giving the full settings to use (the same as PLANNED where unchanged):
+- doseG and outG in grams (outG is the yield in the cup for espresso, the total water otherwise)
+- grind on my GRINDER scale (null if I have no grinder)
+- tempC (null for cold brew), timeS: target shot or total brew time in seconds (null for cold brew)
+- profile: the exact name of one of PROFILES I HAVE, or null to keep mine
+- technique: one short sentence of technique for this brew
+- why: at most two short sentences: what you changed and why, or why it already looks right
+- reasons: for EACH setting (dose, out, grind, temp, time, profile), one short reason tied to my brews or this bean,
+  e.g. grind: "0.2 finer than planned: last time at 3.4 ran fast and sour", temp: "keep 93 °C: it suited this bean".
+  null if nothing to say.`;
+
+/** Refine the settings already entered, using the same answer shape as a starting recipe. */
+export const refineRecipe = async (key: string, c: AdviceInput, planned: Planned, allGrinders: Grinder[], fetcher?: typeof fetch): Promise<StartingRecipe> => {
+  const r = await askAi({
+    key, system: PERSONA, schema: RECIPE_SCHEMA, think: true, maxTokens: 3000, job: 'refine',
+    user: `${buildContext(c, allGrinders)}\nPLANNED: ${describePlanned(planned, c.grinder)}\n\n${REFINE_TASK}`,
+  }, fetcher);
+  return recipeFrom(parseJson<Record<string, unknown>>(r.text), c, r.cost);
 };
 
 // ---- Dial-in help ---------------------------------------------------------------

@@ -3,9 +3,10 @@ import { Link } from 'react-router-dom';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { db, saveAdvice } from '../lib/db';
 import { getKey } from '../lib/barista';
-import { canAdvise, dialIn, startingRecipe, type AdviceInput, type StartingRecipe } from '../lib/advice';
+import { canAdvise, dialIn, refineRecipe, startingRecipe, type AdviceInput, type Planned, type StartingRecipe } from '../lib/advice';
 import { formatGrind } from '../lib/grind';
-import { formatDuration } from '../lib/util';
+import { formatDuration, relativeDay } from '../lib/util';
+import { Icon } from './Icon';
 import { AiError } from '../lib/scan';
 import { supportMail } from '../config';
 import type { Brew, Grinder, MethodKind, NextSettings, ReasonKey, Reasons } from '../lib/types';
@@ -67,15 +68,20 @@ const Thinking = () => <div className="small muted" role="status">bArIsta is thi
 
 // ---- Before brewing ------------------------------------------------------------
 
-/** "Ask bArIsta" on the new brew form. "Use this" fills the form. */
-export const StartingRecipeCard = ({ method, beanId, brewerId, grinderId, onUse }: {
+/**
+ * bArIsta on the new brew form: a starting recipe from scratch, or a refine of
+ * what's already entered. "Use this" fills the form.
+ */
+export const StartingRecipeCard = ({ method, beanId, brewerId, grinderId, planned, onUse }: {
   method: MethodKind; beanId?: string; brewerId?: string; grinderId?: string;
+  /** What's on the form now, for "Refine my settings". */
+  planned: Planned;
   onUse: (r: StartingRecipe) => void;
 }) => {
   const data = useAdviceData();
-  const [busy, setBusy] = useState(false);
+  const [busy, setBusy] = useState<'start' | 'refine' | null>(null);
   const [error, setError] = useState('');
-  const [result, setResult] = useState<{ for: string; r: StartingRecipe } | null>(null);
+  const [result, setResult] = useState<{ for: string; kind: 'start' | 'refine'; r: StartingRecipe } | null>(null);
   const key = getKey();
   const forKey = `${beanId}|${method}|${brewerId}|${grinderId}`;
   if (!key || !data || !beanId || !brewerId) return null;
@@ -83,36 +89,44 @@ export const StartingRecipeCard = ({ method, beanId, brewerId, grinderId, onUse 
   if (!bean) return null;
   const grinder = data.grinders.find((g) => g.id === grinderId);
   const input: AdviceInput = { method, bean, brewer: data.brewers.find((b) => b.id === brewerId), grinder, brews: data.brews, profiles: data.profiles };
+  const canRefine = !!planned.doseG && !!planned.outG;
 
-  const ask = async () => {
+  const ask = async (kind: 'start' | 'refine') => {
     setError('');
-    setBusy(true);
+    setBusy(kind);
     try {
-      setResult({ for: forKey, r: await startingRecipe(key, input, data.grinders) });
+      const r = kind === 'start' ? await startingRecipe(key, input, data.grinders) : await refineRecipe(key, input, planned, data.grinders);
+      setResult({ for: forKey, kind, r });
     } catch (e) {
       setError(message(e));
     } finally {
-      setBusy(false);
+      setBusy(null);
     }
   };
 
-  const r = result?.for === forKey ? result.r : null;
+  const shown = result?.for === forKey ? result : null;
+  const r = shown?.r;
   return (
     <div className="scan-card">
       {!r && !busy && (
-        <button type="button" className="btn soft sm" onClick={ask}>✨ Ask bArIsta for a starting recipe</button>
+        <div className="row" style={{ gap: 8, flexWrap: 'wrap' }}>
+          <button type="button" className="btn soft sm" onClick={() => ask('start')}>✨ Starting recipe</button>
+          <button type="button" className="btn soft sm" onClick={() => ask('refine')} disabled={!canRefine}
+            title={canRefine ? 'bArIsta checks the settings you’ve entered' : 'Add a dose and yield first'}>🔧 Refine my settings</button>
+        </div>
       )}
       {busy && <Thinking />}
       {error && <div className="error-text small" style={{ marginTop: 6 }}>{error}</div>}
-      {r && !busy && (
+      {r && !busy && shown && (
         <div className="stack" style={{ gap: 6 }}>
+          <div className="tiny muted">{shown.kind === 'refine' ? 'Refined from your settings' : 'Starting recipe'}</div>
           <div className="small"><span className="tip-who">bArIsta</span> <span className="strong">{describeSettings(r, grinder)}</span>{r.profile && <> · profile “{r.profile}”</>}</div>
           {r.why && <div className="small">{r.why}</div>}
           <ReasonList s={r} reasons={r.reasons} grinder={grinder} profile={r.profile} method={method} />
           {r.technique && <div className="small"><span className="muted">Technique:</span> {r.technique}</div>}
           <div className="row tiny" style={{ gap: 10 }}>
             {r.cost ? <span>{cost(r.cost)}</span> : null}
-            <ReportAnswer what="starting recipe" text={[describeSettings(r, grinder), r.why, ...Object.entries(r.reasons ?? {}).map(([k, v]) => `${k}: ${v}`), r.technique].filter(Boolean).join('\n')} />
+            <ReportAnswer what={shown.kind === 'refine' ? 'refined settings' : 'starting recipe'} text={[describeSettings(r, grinder), r.why, ...Object.entries(r.reasons ?? {}).map(([k, v]) => `${k}: ${v}`), r.technique].filter(Boolean).join('\n')} />
           </div>
           <div className="row" style={{ gap: 8 }}>
             <button type="button" className="btn primary sm" onClick={() => { onUse(r); setResult(null); }}>Use this</button>
@@ -120,6 +134,71 @@ export const StartingRecipeCard = ({ method, beanId, brewerId, grinderId, onUse 
           </div>
         </div>
       )}
+    </div>
+  );
+};
+
+/** Which suggested settings would change the form (grind only on the same grinder). */
+export const adviceToApply = (next: NextSettings, current: NextSettings, sameGrinder: boolean): NextSettings => {
+  const out: NextSettings = {};
+  for (const k of ['doseG', 'outG', 'grindSetting', 'waterTempC'] as const) {
+    if (next[k] === undefined || next[k] === current[k]) continue;
+    if (k === 'grindSetting' && !sameGrinder) continue;
+    out[k] = next[k];
+  }
+  return out;
+};
+
+/** "Yield 40 g · grind 3.2": each setting that would change, named. */
+export const changeList = (n: NextSettings, method: MethodKind, grinder?: Grinder) =>
+  [
+    n.doseG !== undefined ? `dose ${n.doseG} g` : null,
+    n.outG !== undefined ? `${METHODS[method].outLabel.toLowerCase()} ${n.outG} g` : null,
+    n.grindSetting !== undefined ? `grind ${formatGrind(grinder?.scale, n.grindSetting)}` : null,
+    n.waterTempC !== undefined ? `${n.waterTempC} °C` : null,
+  ].filter(Boolean).join(' · ');
+
+/**
+ * bArIsta's saved dial-in advice, shown on the new brew form while you set
+ * up: from the brew you're repeating, or your last brew of this bean.
+ */
+export const AdviceOnForm = ({ brewId, current, grinderId, onApply }: {
+  brewId?: string; current: NextSettings; grinderId?: string; onApply: (n: NextSettings) => void;
+}) => {
+  const brew = useLiveQuery(async () => (brewId ? (await db.brews.get(brewId)) ?? null : null), [brewId]);
+  const grinders = useLiveQuery(() => db.grinders.toArray(), []);
+  const [hidden, setHidden] = useState<string | undefined>();
+  if (!brew?.advice || hidden === brew.id) return null;
+  const a = brew.advice;
+  const grinder = grinders?.find((g) => g.id === brew.grinderId);
+  const sameGrinder = !!grinderId && grinderId === brew.grinderId;
+  const todo = adviceToApply(a.next, current, sameGrinder);
+  const pending = Object.keys(todo).length > 0;
+
+  return (
+    <div className="scan-card">
+      <div className="row" style={{ alignItems: 'flex-start' }}>
+        <div className="tiny muted" style={{ flex: 1 }}>bArIsta’s advice after your brew {relativeDay(brew.brewedAt)}</div>
+        <button type="button" className="icon-btn sm" aria-label="Hide advice" onClick={() => setHidden(brew.id)} style={{ marginTop: -6 }}><Icon name="x" size={16} /></button>
+      </div>
+      <div className="stack" style={{ gap: 6 }}>
+        <div className="small"><span className="tip-who">bArIsta</span> <span className="strong">{a.change}</span></div>
+        {a.why && <div className="small">{a.why}</div>}
+        {a.expect && <div className="small"><span className="muted">Expect:</span> {a.expect}</div>}
+        <ReasonList s={a.next} reasons={a.reasons} grinder={grinder} method={brew.method} />
+        {a.alsoCheck && <div className="small"><span className="muted">Also check:</span> {a.alsoCheck}</div>}
+        {pending ? (
+          <div className="row" style={{ gap: 8, flexWrap: 'wrap' }}>
+            <button type="button" className="btn primary sm" onClick={() => onApply(todo)}>Use these settings</button>
+            <span className="tiny muted">{changeList(todo, brew.method, grinder)}</span>
+          </div>
+        ) : (
+          <div className="tiny muted">✓ The settings below follow this advice. Adjust them as you like.</div>
+        )}
+        {!sameGrinder && a.next.grindSetting !== undefined && (
+          <div className="tiny muted">The suggested grind was for the {grinder?.name ?? 'grinder used then'}, so it isn’t applied here.</div>
+        )}
+      </div>
     </div>
   );
 };

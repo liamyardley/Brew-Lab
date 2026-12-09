@@ -229,6 +229,19 @@ last time (3.4): it ran fast at 17 s", temp: "down to 93 °C: last time tasted
 bitter", profile: "more pressure suits a light roast". Shown as a list under
 the headline numbers.
 
+### Built: refine, and advice carried into the next brew (December 2026)
+
+- **🔧 Refine my settings** sits next to **✨ Starting recipe** on the new
+  brew form. It sends what's already entered (`PLANNED: …`) with the usual
+  context; bArIsta keeps what's sensible, changes at most two things, and
+  gives a reason per setting. Same answer shape and "Use this" as a
+  starting recipe; its own line in the spend tally.
+- **Dial-in advice on the new brew form:** when you brew again from a brew
+  with saved advice (or the bean's last brew has some), the form shows the
+  change, why, expect, reasons and the technique question. **Use these
+  settings** applies only what differs (grind only on the same grinder);
+  after "Brew again with this" it shows that the settings already follow it.
+
 ### Built: what it has cost (December 2026)
 
 Every answer's cost (OpenRouter's `usage.cost`) is added to a monthly tally

@@ -15,7 +15,7 @@ export const driveConfigured = (): boolean => GOOGLE_CLIENT_ID.endsWith('.apps.g
  * on the store listing and in the app, so use BrewTheory's own address, never a
  * personal one. Empty hides those links. See docs/PLAY_STORE_CHECKLIST.md.
  */
-export const SUPPORT_EMAIL: string = (import.meta.env.VITE_SUPPORT_EMAIL as string | undefined) || '';
+export const SUPPORT_EMAIL: string = (import.meta.env.VITE_SUPPORT_EMAIL as string | undefined) ?? 'brewtheory.app@gmail.com';
 
 /** A mailto: link to support, or null if no address is set yet. */
 export const supportMail = (subject: string, body = ''): string | null =>
