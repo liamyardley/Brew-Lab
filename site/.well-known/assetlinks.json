@@ -1,0 +1,12 @@
+[
+  {
+    "relation": ["delegate_permission/common.handle_all_urls"],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "uk.brewtheory.app",
+      "sha256_cert_fingerprints": [
+        "B5:D6:B4:52:B7:11:46:8C:E0:FD:32:FD:EA:BF:A0:54:86:1E:8A:E8:31:01:B2:DD:C3:7C:BC:F2:9D:80:91:00"
+      ]
+    }
+  }
+]

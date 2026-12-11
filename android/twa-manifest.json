@@ -1,0 +1,50 @@
+{
+  "packageId": "uk.brewtheory.app",
+  "host": "brewtheory.uk",
+  "name": "BrewTheory",
+  "launcherName": "BrewTheory",
+  "display": "standalone",
+  "themeColor": "#3B2A20",
+  "themeColorDark": "#15110E",
+  "navigationColor": "#3B2A20",
+  "navigationColorDark": "#15110E",
+  "navigationDividerColor": "#3B2A20",
+  "navigationDividerColorDark": "#15110E",
+  "backgroundColor": "#F6F1EA",
+  "enableNotifications": false,
+  "startUrl": "/app/",
+  "iconUrl": "https://brewtheory.uk/app/icon-512.png",
+  "maskableIconUrl": "https://brewtheory.uk/app/icon-512-maskable.png",
+  "splashScreenFadeOutDuration": 300,
+  "signingKey": {
+    "path": "C:\\Users\\Liam\\Documents\\BrewTheory-signing\\brewtheory-upload.keystore",
+    "alias": "brewtheory-upload"
+  },
+  "appVersionCode": 1,
+  "shortcuts": [],
+  "generatorApp": "bubblewrap-cli",
+  "webManifestUrl": "https://brewtheory.uk/app/manifest.webmanifest",
+  "fallbackType": "customtabs",
+  "features": {},
+  "alphaDependencies": {
+    "enabled": false
+  },
+  "enableSiteSettingsShortcut": true,
+  "isChromeOSOnly": false,
+  "isMetaQuest": false,
+  "fullScopeUrl": "https://brewtheory.uk/app/",
+  "minSdkVersion": 24,
+  "orientation": "portrait",
+  "fingerprints": [
+    {
+      "name": "Upload key",
+      "value": "B5:D6:B4:52:B7:11:46:8C:E0:FD:32:FD:EA:BF:A0:54:86:1E:8A:E8:31:01:B2:DD:C3:7C:BC:F2:9D:80:91:00"
+    }
+  ],
+  "additionalTrustedOrigins": [],
+  "retainedBundles": [],
+  "protocolHandlers": [],
+  "fileHandlers": [],
+  "displayOverride": [],
+  "appVersion": "1.0.0"
+}

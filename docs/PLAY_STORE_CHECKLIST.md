@@ -28,8 +28,8 @@ work I can do; the rest need you, your accounts or your cards.
       (which the Play Store wrapper needs), looks more trustworthy in a
       store listing, and `.xyz` is often associated with spam. Check the
       **renewal** price, not just the first-year deal.
-- [ ] **Package name**, built from the domain backwards, e.g.
-      `app.brewtheory.twa`. It can **never** be changed once published.
+- [x] **Package name: `uk.brewtheory.app`** (December 2026), the domain
+      backwards. It can **never** be changed once published.
 - [ ] **AI for the public launch.** Recommended: bArIsta's AI stays "bring your
       own OpenRouter key" (hidden until a key is added). Everything else is
       free and works offline. Paid AI comes later (section 9).
@@ -86,8 +86,8 @@ work I can do; the rest need you, your accounts or your cards.
   - there are no ads, no analytics and no tracking
   - how to delete everything (Settings → Delete everything; Delete Drive backup)
   - the contact email
-- [ ] **(me)** `/.well-known/assetlinks.json` on the domain (proves the
-      app and site belong together; filled in at step 4).
+- [x] **(me)** `/.well-known/assetlinks.json` on the domain (proves the
+      app and site belong together), in `site/.well-known/`.
 
 ## 3. Get the app ready for strangers
 
@@ -108,8 +108,8 @@ work I can do; the rest need you, your accounts or your cards.
       wheel into its own picker. Email the SCA from the BrewTheory address to
       ask whether a free app may use it like this. If not, **(me)** write an
       original flavour list.
-- [ ] **(me)** Bump the version to 1.0.0 for the first store release
-      (it's 0.1.0 now; shown in Settings and About).
+- [x] **(me)** Version bumped to 1.0.0 for the first store release
+      (shown in Settings and About).
 - [ ] Check the 14 † facts in `docs/BARISTA_PLAN.md` (currently left out).
 - [x] Check nothing personal is in the repo: the `personal/` folder stays
       gitignored and no keys are in the history (both checked December 2026;
@@ -125,22 +125,24 @@ work I can do; the rest need you, your accounts or your cards.
 
 ## 4. Wrap it for Android (Trusted Web Activity)
 
-- [ ] **(me)** Generate the Android project with Bubblewrap (or PWABuilder)
-      from the live manifest; set the package name from step 0.
-- [ ] **(me)** Build a signed app bundle (`.aab`).
-- [ ] Keep the **upload key** and its password safe, and back them up somewhere
-      other than this computer. Let Google hold the real signing key
-      (Play App Signing).
-- [ ] **(me)** Put both SHA-256 fingerprints (upload key and Google's
-      signing key) in `assetlinks.json`, then check it with Google's
-      Asset Links tool. If this is wrong, the app shows a browser bar.
+- [x] **(me)** Android project generated with Bubblewrap in `android/`
+      (settings in `android/twa-manifest.json`; how to rebuild in
+      `android/README.md`).
+- [x] **(me)** Signed app bundle built: `android/app-release-bundle.aab`
+      (not committed; upload it to Play).
+- [ ] Keep the **upload key** safe: `Documents\BrewTheory-signing\` holds the
+      keystore and a README with its password. Move the password into a
+      password manager and back the folder up somewhere other than this
+      computer. Let Google hold the real signing key (Play App Signing).
+- [x] **(me)** Upload key fingerprint in `assetlinks.json`.
+- [ ] After the first upload: Play Console → Test and release → App
+      integrity → copy the **app signing key** SHA-256 and send it to me to
+      add to `assetlinks.json`. Until then the Play-installed app shows a
+      browser bar.
 - [ ] Install on your phone and check: no browser bar, works offline,
       camera scan works, Drive sign-in works **inside the installed app**.
       (Google's sign-in pop-up opens in a Chrome tab and returns to the app,
       which is allowed in a Trusted Web Activity, unlike a plain WebView.)
-- [ ] Alternative to Bubblewrap: [PWABuilder.com](https://www.pwabuilder.com/)
-      takes the live URL and produces the `.aab`, a signing key and
-      `assetlinks.json`. Either works; keep whatever key it makes very safe.
 
 ## 5. Google Play Console
 

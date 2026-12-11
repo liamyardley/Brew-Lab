@@ -8,3 +8,13 @@ personal/
 .env
 .env.*
 *.key
+# Android app (Trusted Web Activity): never commit the signing key or build output
+*.keystore
+*.jks
+android/.gradle/
+android/build/
+android/app/build/
+android/local.properties
+android/*.aab
+android/*.apk
+android/*.idsig
