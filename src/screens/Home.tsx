@@ -7,6 +7,7 @@ import { Page, Section } from '../components/ui';
 import { BeanCard, BrewRow, useLookups } from '../components/shared';
 import { Icon } from '../components/Icon';
 import { BackupReminder } from '../components/DriveBackup';
+import { Logo } from '../components/Logo';
 import { driveConfigured } from '../config';
 
 export const Home = () => {
@@ -36,6 +37,7 @@ export const Home = () => {
     <Page title="BrewTheory" actions={settings}>
       {!setupDone && brews.length === 0 && (
         <div className="card stack" style={{ marginTop: 8 }}>
+          <Logo style={{ width: 220, alignSelf: 'center' }} />
           <div className="strong" style={{ fontSize: '1.1rem' }}>Welcome to BrewTheory</div>
           <div className="small">
             A private coffee log: your brews, beans and café cups, how they tasted, and what to change next time.

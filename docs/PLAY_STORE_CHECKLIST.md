@@ -143,8 +143,8 @@ work I can do; the rest need you, your accounts or your cards.
 - [ ] Store listing:
   - [ ] Short description (up to 80 characters)
   - [ ] Full description (up to 4,000)
-  - [ ] Icon 512 × 512 **(me)**
-  - [ ] Feature graphic 1024 × 500 **(me)**
+  - [x] Icon 512 × 512: `branding/play-store-icon-512.png`
+  - [x] Feature graphic 1024 × 500: `branding/play-feature-graphic-1024x500.png`
   - [ ] Phone screenshots, at least 2 (aim for 6: home, brew, taste, map,
         badges, The Daily Grind), portrait, e.g. 1080 × 1920 **(me)**
   - [ ] Category: Food & Drink. Contact email, website, privacy policy URL.

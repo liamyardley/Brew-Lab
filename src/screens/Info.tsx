@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { Page, Section } from '../components/ui';
+import { Logo } from '../components/Logo';
 import { SUPPORT_EMAIL, supportMail } from '../config';
 
 // The pages a public app needs: privacy policy, about/credits, and help with
@@ -54,6 +55,7 @@ export const About = () => {
   const feedback = supportMail('BrewTheory feedback', `\n\n—\nBrewTheory ${__APP_VERSION__}`);
   return (
     <Page title="About BrewTheory" back>
+      <Logo style={{ width: 260, display: 'block', margin: '12px auto 4px' }} />
       <Prose>
         <p><strong>BrewTheory</strong> is a private coffee log: brews, beans, café cups, how they tasted, and what to change next time. Version {__APP_VERSION__}.</p>
         <ul className="link-list">

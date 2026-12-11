@@ -12,7 +12,7 @@ export default defineConfig({
     react(),
     VitePWA({
       registerType: 'autoUpdate',
-      includeAssets: ['icon.svg', 'apple-touch-icon.png'],
+      includeAssets: ['favicon.ico', 'favicon-32.png', 'apple-touch-icon.png'],
       manifest: {
         // A fixed identity for the installed app. Changing it makes Android treat
         // BrewTheory as a new app (used once to get past a broken first install).
@@ -34,6 +34,8 @@ export default defineConfig({
       },
       workbox: {
         globPatterns: ['**/*.{js,css,html,svg,png,ico,webmanifest}'],
+        // Only for link previews; no need to keep it on the phone.
+        globIgnores: ['og-image.png'],
       },
     }),
   ],
