@@ -5,7 +5,7 @@ import { db, deleteBrew, saveTasting } from '../lib/db';
 import type { Brew, CafeTasting, MethodKind } from '../lib/types';
 import { averageBalance, describeIngredients, hasTasting } from '../lib/tasting';
 import { TEXTURES } from '../lib/drinkMenu';
-import { AutoSaveTasting } from '../components/Tasting';
+import { EditableTasting } from '../components/Tasting';
 import { METHODS, METHOD_ORDER } from '../lib/profiles';
 import { formatGrind } from '../lib/grind';
 import { daysOffRoast, formatDuration, formatRatio, relativeDay, timeOfDay } from '../lib/util';
@@ -151,7 +151,7 @@ export const BrewDetail = () => {
 
       <Section title={hasTasting(brew.tasting) ? 'Taste' : 'How was it?'}>
         <div className="card">
-          <AutoSaveTasting key={brew.id} initial={brew.tasting} save={(t) => saveTasting(brew.id, t)} bean={bean} compare={beanAverage} />
+          <EditableTasting key={brew.id} initial={brew.tasting} save={(t) => saveTasting(brew.id, t)} bean={bean} compare={beanAverage} />
         </div>
       </Section>
 

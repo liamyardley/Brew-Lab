@@ -8,7 +8,7 @@ import { METHODS, METHOD_ORDER } from '../lib/profiles';
 import { emptyTasting, hasTasting } from '../lib/tasting';
 import { nowIso, parseTags, relativeDay, timeOfDay, toLocalInput } from '../lib/util';
 import { Empty, Field, More, NumberInput, Page, Section, Segmented, TextInput, useToast } from '../components/ui';
-import { AutoSaveTasting, BeansInline, TastingEditor, type NoteSource } from '../components/Tasting';
+import { EditableTasting, BeansInline, TastingEditor, type NoteSource } from '../components/Tasting';
 import { CafeRow, useLookups } from '../components/shared';
 import { Icon } from '../components/Icon';
 import { CountryOptions, PROCESSES } from './Beans';
@@ -318,7 +318,7 @@ export const CafeDetail = () => {
 
       <Section title={hasTasting(item.tasting) ? 'Taste' : 'How was it?'}>
         <div className="card">
-          <AutoSaveTasting key={item.id} initial={item.tasting} save={(t) => saveCafeTaste(item.id, t)} bean={noteSource} hideBottleneck />
+          <EditableTasting key={item.id} initial={item.tasting} save={(t) => saveCafeTaste(item.id, t)} bean={noteSource} hideBottleneck />
         </div>
       </Section>
 

@@ -1,8 +1,8 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { FlavourWheel } from './FlavourWheel';
 import type { Bean, Tasting } from '../lib/types';
-import { BALANCE, BOTTLENECKS, anchorFor, emptyTasting, hasTasting, mergeNotes, type BalanceDef, type BalanceKey } from '../lib/tasting';
+import { BALANCE, BOTTLENECKS, anchorFor, bottleneckLabel, emptyTasting, hasTasting, mergeNotes, type BalanceDef, type BalanceKey } from '../lib/tasting';
 import { Radar } from './Radar';
 import { FLAVOUR_WHEEL, flavourColour, searchFlavours } from '../lib/flavours';
 import { roundToStep } from '../lib/util';
@@ -319,35 +319,68 @@ export const TastingEditor = ({ tasting, onChange, bean, openDetail, compare, hi
   );
 };
 
+/** A saved tasting, read-only: the rating, what went wrong, the radar and the notes. */
+export const TastingView = ({ tasting, compare, hideBottleneck }: {
+  tasting: Tasting; compare?: Partial<Record<BalanceKey, number>>; hideBottleneck?: boolean;
+}) => {
+  const balanceSet = BALANCE.some((b) => tasting[b.key] !== undefined);
+  const bottleneck = !hideBottleneck ? bottleneckLabel(tasting.bottleneck) : undefined;
+  return (
+    <div className="stack" style={{ gap: 10 }}>
+      {(tasting.stars !== undefined || bottleneck) && (
+        <div className="row" style={{ gap: 10, flexWrap: 'wrap' }}>
+          <BeansInline value={tasting.stars} size={26} />
+          {bottleneck && <span className="tag">{bottleneck}</span>}
+        </div>
+      )}
+      {balanceSet && (
+        <>
+          <Radar values={tasting} compare={compare} />
+          {compare && <div className="tiny muted" style={{ textAlign: 'center', marginTop: -6 }}>Dashed line: this bean’s average.</div>}
+        </>
+      )}
+      {tasting.notes.length > 0 && (
+        <div className="tags">{tasting.notes.map((n) => <span key={n} className="tag">{n}</span>)}</div>
+      )}
+    </div>
+  );
+};
+
 /**
- * The tasting editor saving itself as you go (debounced, and flushed if the
- * page is left mid-wait). Used on the brew and café tasting pages.
+ * The tasting on a brew or café page. Once saved it shows read-only (radar, not
+ * sliders) so it can't be changed by an accidental tap; Edit opens the editor,
+ * and nothing is saved until you press Save.
  */
-export const AutoSaveTasting = ({ initial, save, bean, compare, hideBottleneck }: {
+export const EditableTasting = ({ initial, save, bean, compare, hideBottleneck }: {
   initial?: Tasting; save: (t: Tasting) => unknown; bean?: NoteSource;
   compare?: Partial<Record<BalanceKey, number>>; hideBottleneck?: boolean;
 }) => {
-  const [tasting, setTasting] = useState<Tasting>(initial ?? emptyTasting());
-  const pending = useRef<Tasting | null>(null);
-  const timer = useRef<number | undefined>(undefined);
-  const saveRef = useRef(save);
-  saveRef.current = save;
+  const saved = initial ?? emptyTasting();
+  const [editing, setEditing] = useState(!hasTasting(saved));
+  const [draft, setDraft] = useState<Tasting>(saved);
+  const changed = JSON.stringify(draft) !== JSON.stringify(saved);
 
-  const flush = () => {
-    window.clearTimeout(timer.current);
-    if (pending.current) {
-      saveRef.current(pending.current);
-      pending.current = null;
-    }
+  if (!editing) {
+    return (
+      <div className="stack" style={{ gap: 12 }}>
+        <TastingView tasting={saved} compare={compare} hideBottleneck={hideBottleneck} />
+        <button type="button" className="btn soft sm" style={{ alignSelf: 'flex-start' }} onClick={() => { setDraft(saved); setEditing(true); }}>
+          <Icon name="edit" size={16} /> Edit tasting
+        </button>
+      </div>
+    );
+  }
+  const done = async () => {
+    await save(draft);
+    if (hasTasting(draft)) setEditing(false);
   };
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  useEffect(() => flush, []);
-
-  const change = (t: Tasting) => {
-    setTasting(t);
-    pending.current = t;
-    window.clearTimeout(timer.current);
-    timer.current = window.setTimeout(flush, 250);
-  };
-  return <TastingEditor tasting={tasting} onChange={change} bean={bean} openDetail compare={compare} hideBottleneck={hideBottleneck} />;
+  return (
+    <div className="stack" style={{ gap: 14 }}>
+      <TastingEditor tasting={draft} onChange={setDraft} bean={bean} openDetail compare={compare} hideBottleneck={hideBottleneck} />
+      <div className="row" style={{ gap: 8 }}>
+        <button type="button" className="btn primary" style={{ flex: 1 }} onClick={done} disabled={!changed}>Save tasting</button>
+        {hasTasting(saved) && <button type="button" className="btn ghost" onClick={() => { setDraft(saved); setEditing(false); }}>Cancel</button>}
+      </div>
+    </div>
+  );
 };
