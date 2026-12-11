@@ -55,16 +55,23 @@ img { max-width: 100%; height: auto; }
 .kicker { display: inline-block; font-size: 0.8rem; font-weight: 800; letter-spacing: 0.06em; text-transform: uppercase; color: var(--accent); margin-bottom: 6px; }
 @media (max-width: 720px) {
   .feature, .feature:nth-child(even) { grid-template-columns: 1fr; gap: 20px; }
-  .feature .phone, .feature:nth-child(even) .phone { order: 0; margin: 0 auto; width: 240px; }
+  /* On phones the heading and text come first, then their screenshot. */
+  .feature .phone, .feature:nth-child(even) .phone { order: 2; margin: 0 auto; width: 240px; }
+  .feature { padding: 36px 0; border-top: 1px solid var(--line); }
+  .feature:first-child { border-top: 0; }
 }
 
 /* Panels */
 .band { background: var(--surface); border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); padding: 56px 0; margin: 48px 0; }
 .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 18px; }
+.grid.even { grid-template-columns: repeat(auto-fit, minmax(290px, 1fr)); }
+@media (min-width: 960px) { .grid.even { grid-template-columns: repeat(3, 1fr); } }
 .card { background: var(--bg); border: 1px solid var(--line); border-radius: 18px; padding: 20px; }
 .card h4 { margin: 6px 0 6px; font-size: 1.1rem; }
 .card p { margin: 0; color: var(--muted); font-size: 0.97rem; }
 .card .ico { font-size: 1.6rem; }
+.card p + p { margin-top: 8px; }
+.card .quote { font-style: italic; color: var(--text); border-left: 3px solid var(--accent); padding-left: 10px; }
 
 /* Footer */
 footer { padding: 32px 0 48px; color: var(--muted); font-size: 0.95rem; display: flex; flex-wrap: wrap; gap: 10px 24px; align-items: center; }
