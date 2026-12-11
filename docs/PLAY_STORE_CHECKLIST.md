@@ -42,7 +42,8 @@ work I can do; the rest need you, your accounts or your cards.
       not SMS only), with a strong password.
 - [ ] Save its recovery codes somewhere safe, offline.
 - [ ] Use this account for:
-  - [ ] Google Play Console (the developer account)
+  - [ ] Google Play Console **as an admin user** on your personal developer
+        account (see section 5)
   - [ ] Google Cloud (the Drive sign-in project): add it as **Owner** of
         the existing project, so it isn't tied to your personal account
   - [ ] the domain registrar
@@ -50,7 +51,12 @@ work I can do; the rest need you, your accounts or your cards.
   - [ ] the support address shown on the store listing (it's public)
 - [x] `hello@brewtheory.uk` forwards to this Gmail (Cloudflare Email
       Routing, December 2026). It's the public address in the app, on the
-      website and for the store listing.
+      website and for the store listing. DNS checked 12 December 2026: MX,
+      SPF, DKIM and DMARC all correct.
+- [x] Test it: from your personal email, send a message to
+      `hello@brewtheory.uk` and check it arrives in this Gmail (look in Spam
+      the first time). If not, check Cloudflare → Email → Email Routing:
+      the rule `hello@` → this Gmail is on and the destination is **Verified**.
 - [ ] Send as `hello@brewtheory.uk` too (later). Gmail's "Send mail as" works,
       but the domain's DMARC record (`p=reject`) and SPF must allow Gmail first,
       or replies bounce; a free Zoho Mail mailbox is the cleaner option.
@@ -146,11 +152,24 @@ work I can do; the rest need you, your accounts or your cards.
 
 ## 5. Google Play Console
 
-- [ ] Sign up with the BrewTheory email as a **personal** account ($25, once).
-      Verify identity (photo ID, and proof of address may be asked for) and
-      contact details. Allow a few working days for verification.
-  - Note: your legal name is shown as the developer. A personal account
-    that sells things must also show an address; not an issue while free.
+- [ ] Sign up with **your personal Google account** as a **personal**
+      developer account ($25, once, and it covers any future apps too).
+      Turn on 2-step verification on that account first. Verify identity
+      (photo ID, and proof of address may be asked for) and contact details.
+      Allow a few working days for verification.
+- [ ] **Developer name**: "BrewTheory" (or a studio name if you plan other
+      apps). It can differ from your legal name; changes are reviewed.
+- [ ] **Trader status** (asked because the app is offered in the UK and EEA):
+      declare **not a trader** while BrewTheory is free with no ads or sales.
+      Non-traders show only their email and country. If you add the paid AI
+      tier, you become a trader and your name, address and phone are shown,
+      so use a business address and number by then.
+- [ ] Check Play Console → **Play developer profile** to see exactly what is
+      public, and set the developer email to `hello@brewtheory.uk`.
+- [ ] Users and permissions → invite the BrewTheory Gmail as an **admin**,
+      so the business account can manage the app too.
+- [ ] Later, if you form a company: open an organisation account and
+      transfer the app to it (Play supports app transfers).
 - [ ] Create the app: name, default language (English UK), app, free.
 - [ ] Store listing:
   - [ ] Short description (up to 80 characters)
