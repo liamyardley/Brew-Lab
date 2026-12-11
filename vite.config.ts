@@ -3,10 +3,12 @@ import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 import { VitePWA } from 'vite-plugin-pwa';
 
-// base './' + HashRouter means the build works from any sub-path,
-// e.g. https://<user>.github.io/<repo>/ on GitHub Pages.
+// base './' + HashRouter means the build works from any sub-path. The app is
+// built into dist/app/ and served at https://brewtheory.uk/app/; the website in
+// site/ is copied to the root by scripts/build-site.mjs.
 export default defineConfig({
   base: './',
+  build: { outDir: 'dist/app', emptyOutDir: true },
   define: { __APP_VERSION__: JSON.stringify(process.env.npm_package_version ?? '0.1.0') },
   plugins: [
     react(),

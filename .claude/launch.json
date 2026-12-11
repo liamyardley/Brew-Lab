@@ -2,10 +2,22 @@
   "version": "0.0.1",
   "configurations": [
     {
-      "name": "brewlab-dev",
+      "name": "brewtheory-dev",
       "runtimeExecutable": "npm",
       "runtimeArgs": ["run", "dev"],
       "port": 5180
+    },
+    {
+      "name": "brewtheory-demo",
+      "runtimeExecutable": "npx",
+      "runtimeArgs": ["vite", "--port", "5190", "--strictPort", "--bypass-lock"],
+      "port": 5190
+    },
+    {
+      "name": "brewtheory-site",
+      "runtimeExecutable": "npx",
+      "runtimeArgs": ["vite", "preview", "--outDir", "dist", "--port", "4173", "--strictPort"],
+      "port": 4173
     }
   ]
 }

@@ -1,5 +1,7 @@
 # Tests, builds and publishes BrewTheory to GitHub Pages on every push to main.
-# Live at https://liamyardley.github.io/Brew-Lab/
+# Live at https://brewtheory.uk (custom domain set in Settings -> Pages;
+# DNS at Cloudflare, "DNS only"). The website is at the root, the app at /app/.
+# The old github.io address redirects there.
 #
 # One-time setup in the repo: Settings -> Pages -> Source: "GitHub Actions".
 name: Deploy to GitHub Pages

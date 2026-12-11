@@ -46,11 +46,12 @@ Open **Google Auth Platform**. In the older layout this is **APIs & Services →
    http://localhost:5180
    http://localhost:4173
    https://liamyardley.github.io
+   https://brewtheory.uk
    ```
 
    - `5180` is the dev server.
    - `4173` is `npm run preview`, which serves the production build.
-   - The last one is GitHub Pages. An origin is the scheme plus the host only, so leave off `/Brew-Lab/`.
+   - The last two are the live site: GitHub Pages' own address and the custom domain. An origin is the scheme plus the host only, so leave off any path.
 4. Leave **Authorised redirect URIs** empty, then click **Create**.
 5. Copy the **Client ID**. It ends in `.apps.googleusercontent.com`.
 

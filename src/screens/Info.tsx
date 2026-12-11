@@ -8,7 +8,7 @@ import { SUPPORT_EMAIL, supportMail } from '../config';
 // bArIsta's AI key. The privacy policy describes what the app really does;
 // update it (and its date) whenever that changes.
 
-export const PRIVACY_UPDATED = '9 December 2026';
+export const PRIVACY_UPDATED = '11 December 2026';
 
 const Prose = ({ children }: { children: ReactNode }) => <div className="prose card">{children}</div>;
 
@@ -38,6 +38,9 @@ export const Privacy = () => (
         <li>Starting recipe and dial-in help: the bean’s details, your brewer and grinder, and your recent brews of that coffee with their ratings and tasting notes.</li>
       </ul>
       <p>BrewTheory asks OpenRouter to use only providers that don’t keep your data. OpenRouter’s own privacy policy applies to those requests, and you pay OpenRouter directly.</p>
+
+      <h3>The website</h3>
+      <p>BrewTheory and its website are hosted on GitHub Pages. They set no cookies and have no analytics. GitHub may keep standard server logs, such as IP addresses, for security.</p>
 
       <h3>Deleting your data</h3>
       <p>Settings → <strong>Delete everything</strong> removes all your data from this device. Settings → Google Drive → <strong>Delete Drive backup</strong> removes the backup. Uninstalling the app also removes its data from the device. You can export everything to a file first in Settings.</p>

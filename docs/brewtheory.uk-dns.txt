@@ -1,0 +1,25 @@
+;; DNS records for brewtheory.uk -> GitHub Pages.
+;; Import in Cloudflare: DNS -> Records -> Import and Export -> Import DNS records.
+;; Leave "Proxy imported DNS records" UNTICKED: these must be DNS only (grey cloud),
+;; or GitHub can't issue the HTTPS certificate.
+$ORIGIN brewtheory.uk.
+$TTL 3600
+
+;; GitHub Pages (the bare domain)
+@	3600	IN	A	185.199.108.153 ; cf_tags=cf-proxied:false
+@	3600	IN	A	185.199.109.153 ; cf_tags=cf-proxied:false
+@	3600	IN	A	185.199.110.153 ; cf_tags=cf-proxied:false
+@	3600	IN	A	185.199.111.153 ; cf_tags=cf-proxied:false
+@	3600	IN	AAAA	2606:50c0:8000::153 ; cf_tags=cf-proxied:false
+@	3600	IN	AAAA	2606:50c0:8001::153 ; cf_tags=cf-proxied:false
+@	3600	IN	AAAA	2606:50c0:8002::153 ; cf_tags=cf-proxied:false
+@	3600	IN	AAAA	2606:50c0:8003::153 ; cf_tags=cf-proxied:false
+
+;; www.brewtheory.uk (GitHub redirects it to the bare domain)
+www	3600	IN	CNAME	liamyardley.github.io. ; cf_tags=cf-proxied:false
+
+;; Anti-spoofing while the domain sends no email. Remove the ";" at the start of
+;; both lines to use them. Skip them if you set up Cloudflare Email Routing,
+;; which adds its own records.
+;@	3600	IN	TXT	"v=spf1 -all"
+;_dmarc	3600	IN	TXT	"v=DMARC1; p=reject;"

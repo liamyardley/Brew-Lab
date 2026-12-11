@@ -1,11 +1,11 @@
 {
-  "name": "brewlab",
+  "name": "brewtheory",
   "private": true,
   "version": "0.1.0",
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "tsc -b && vite build",
+    "build": "tsc -b && vite build && node scripts/build-site.mjs",
     "preview": "vite preview",
     "test": "vitest run",
     "typecheck": "tsc -b",

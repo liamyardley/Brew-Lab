@@ -2,7 +2,7 @@
 
 A personal coffee brew logger built as an installable PWA (Android Chrome first). It's simple on the surface, with more detail when you want it.
 
-**Live:** https://liamyardley.github.io/Brew-Lab/ — open it in Chrome on Android, then menu → **Add to home screen**. Every push to `main` is tested and deployed by [.github/workflows/deploy.yml](.github/workflows/deploy.yml).
+**Live:** https://brewtheory.uk (website) and https://brewtheory.uk/app/ (the app) — open the app in Chrome on Android, then menu → **Add to home screen**. Every push to `main` is tested and deployed by [.github/workflows/deploy.yml](.github/workflows/deploy.yml).
 
 ## Run it
 

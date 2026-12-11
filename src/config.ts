@@ -13,9 +13,10 @@ export const driveConfigured = (): boolean => GOOGLE_CLIENT_ID.endsWith('.apps.g
 /**
  * The public support address for feedback and "Report this answer". It shows
  * on the store listing and in the app, so use BrewTheory's own address, never a
- * personal one. Empty hides those links. See docs/PLAY_STORE_CHECKLIST.md.
+ * personal one. Empty hides those links. Mail to it is forwarded to the
+ * BrewTheory Gmail by Cloudflare Email Routing. See docs/PLAY_STORE_CHECKLIST.md.
  */
-export const SUPPORT_EMAIL: string = (import.meta.env.VITE_SUPPORT_EMAIL as string | undefined) ?? 'brewtheory.app@gmail.com';
+export const SUPPORT_EMAIL: string = (import.meta.env.VITE_SUPPORT_EMAIL as string | undefined) ?? 'hello@brewtheory.uk';
 
 /** A mailto: link to support, or null if no address is set yet. */
 export const supportMail = (subject: string, body = ''): string | null =>

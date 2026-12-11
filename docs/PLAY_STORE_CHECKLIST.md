@@ -48,26 +48,36 @@ work I can do; the rest need you, your accounts or your cards.
   - [ ] the domain registrar
   - [ ] OpenRouter, if the app ever pays for AI itself (section 9)
   - [ ] the support address shown on the store listing (it's public)
-- [ ] Optional, once the domain exists: forward `hello@` and `support@` on
-      the domain to this Gmail (free with Cloudflare Email Routing or most
-      registrars), so the public address looks like the app's own.
+- [x] `hello@brewtheory.uk` forwards to this Gmail (Cloudflare Email
+      Routing, December 2026). It's the public address in the app, on the
+      website and for the store listing.
+- [ ] Send as `hello@brewtheory.uk` too (later). Gmail's "Send mail as" works,
+      but the domain's DMARC record (`p=reject`) and SPF must allow Gmail first,
+      or replies bounce; a free Zoho Mail mailbox is the cleaner option.
 - [ ] Keep the GitHub repo on your account for now; a GitHub organisation
       can come later if others ever help.
 
 ## 2. Domain and a one-page site
 
-- [ ] Buy the domain with the BrewTheory email.
-- [ ] Point it at GitHub Pages (custom domain on the repo, HTTPS on).
-      Hosting stays free. **(me)**: update the build so it serves from the
-      domain root instead of `/Brew-Lab/`.
-- [ ] Add the new address in Google Cloud → OAuth client →
+- [x] Buy the domain with the BrewTheory email: **brewtheory.uk** (Cloudflare,
+      auto-renew on, December 2026).
+- [x] DNS at Cloudflare, all "DNS only": four `A` and four `AAAA` records for
+      GitHub Pages, `www` CNAME to `liamyardley.github.io`. DNSSEC on.
+- [x] Point it at GitHub Pages (custom domain on the repo, HTTPS on).
+      Hosting stays free. The website is at the root (`site/`), the app at
+      `/app/`.
+- [ ] Move your own data across: back up to Drive on the old address, install
+      from brewtheory.uk, restore. (A new address is a new app to the phone.)
+- [x] Add the new address in Google Cloud → OAuth client →
       **Authorised JavaScript origins**, or Drive sign-in will stop working.
-- [ ] **(me)** A simple home page: what BrewTheory is, screenshots, "Get it on
-      Google Play" and "Use it in your browser" (for iPhone users and
-      Reddit readers without Android).
+- [x] **(me)** A simple home page: what BrewTheory is, screenshots, "Get it on
+      Google Play" (coming soon) and "Open the app" (for iPhone users and
+      Reddit readers without Android). In `site/`; screenshots from sample
+      data, originals in `branding/screenshots/`.
 - [x] **(me)** Privacy policy written, in the app at `#/privacy` (done
       December 2026; reachable from Settings → About).
-- [ ] **(me)** The same privacy policy as a plain page on the website
+- [x] **(me)** The same privacy policy as a plain page on the website,
+      https://brewtheory.uk/privacy/
       (Google Play and Google's sign-in want a normal web address). It says:
   - your coffee log stays on your device
   - Google Drive backup is optional and goes to a private app folder in *your* Drive
@@ -91,7 +101,7 @@ work I can do; the rest need you, your accounts or your cards.
 - [x] **(me)** "Send feedback" in Settings → About (opens an email to support).
 - [x] **(me)** An About page: version, privacy policy, AI help, credits
       (flavour wheel licence, Natural Earth, Gemma via OpenRouter).
-- [x] **Support address set** to `brewtheory.app@gmail.com` in
+- [x] **Support address set** to `hello@brewtheory.uk` in
       `src/config.ts`, so Send feedback and Report this answer now show.
 - [ ] **Flavour wheel licence, before the public launch:** CC BY-NC-ND 4.0
       is non-commercial *and* "no derivatives", and BrewTheory reshapes the
